@@ -9,6 +9,17 @@
 - **3D Jenga fixed** (duplicate mesh push + double tower build - tower was crashing/scrambling; reference-based mesh-body sync).
 - **Board-game multiplayer rebuilt** on Firebase RTDB (games/{game_id} nodes, anonymous sign-in) replacing the dead WebSocket server; gateway now reports all engines incl. OpenSpiel; engine ports corrected in /api/config.
 
+### Fixed
+- **Chess against Stockfish works again.** The engine wrapper was one answer behind and reported "No best move found" forever.
+- **Chess page**: AI vs AI continues after the first move, pawns promote, moves that leave the own king in check are refused, and checkmate, stalemate and draws end the game.
+- **OpenSpiel**: the player's move is really played (it was ignored, the AI moved for both sides), dice and cards are handled automatically, and the buttons show the moves of the current position.
+- **Remote play** uses the site itself (`<mount>/api/<engine>`) instead of closed engine ports, so it works on the public `/games/` page.
+- Go and shogi servers report `ready` only while their engine is really running.
+
+### Security
+- Engine servers check all input before it reaches an engine (`engines/engine_input.py`). A line break in a request could add engine commands before.
+- OpenSpiel accepts only game states that it has signed itself, and no text parameters.
+
 ### Removed
 - 14 unreachable "Coming Soon" shells, 16 orphaned JS files, dead Windows-service/tunnel/email ecosystem (26 scripts), all legacy ports (5003/9876/9877/9879/9881/9543-45/10001-10003/11876-77) and a leaked Gmail app-password config file.
 # Games Collection - Changelog

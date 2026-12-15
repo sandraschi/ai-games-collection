@@ -4,6 +4,11 @@
  * **Timestamp**: 2025-12-17
  */
 
+// Where the collection is mounted: "/" locally, "/games/" on the public site.
+const GAMES_MOUNT = document.currentScript
+    ? new URL('..', document.currentScript.src).pathname
+    : '/';
+
 class ApiConfig {
     constructor() {
         this.currentHost = window.location.hostname;
@@ -85,6 +90,8 @@ class ApiConfig {
     }
 
     async _loadServerConfig() {
+        // Remote pages reach the engines through this site, ports do not matter
+        if (this._useProxy()) return;
         try {
             const configUrl = `${this.protocol}//${this.currentHost}:${this.currentPort || 80}/api/config`;
             const response = await fetch(configUrl);
@@ -161,6 +168,7 @@ class ApiConfig {
 
     async _checkAiConnectivity() {
         // Port connectivity check — reads configured ports from /api/config, legacy fallback
+        if (this._useProxy()) return; // would only look for closed ports
         const services = [
             { name: 'stockfish',  port: (this.serverPorts && this.serverPorts.stockfish) || 11211, path: '/api/status' },
             { name: 'katago',    port: (this.serverPorts && this.serverPorts.katago) || 11213, path: '/api/status' },
@@ -209,28 +217,38 @@ class ApiConfig {
     }
 
     // Convenience methods for each service
-    // Remote play: cloudflare proxy /api/stockfish -> engine container
+    // Remote play: <mount>api/<engine> on the same site, engine ports stay closed
     // Local dev: read from serverPorts (fetched from /api/config); registry ports as fallback
     _useProxy() {
-        return this.currentHost.includes('trycloudflare.com') || this.currentHost.includes('cloudflare');
+        return !this.isLocal;
+    }
+    _proxyUrl(engine) {
+        return `${window.location.origin}${GAMES_MOUNT}api/${engine}`;
+    }
+    get openspielUrl() {
+        if (this._useProxy()) {
+            return this._proxyUrl('openspiel');
+        }
+        const port = (this.serverPorts && this.serverPorts.openspiel) || 11216;
+        return this.getApiBaseUrl(port);
     }
     get stockfishUrl() {
         if (this._useProxy()) {
-            return `${this.protocol}//${this.currentHost}${this.currentPort ? ':' + this.currentPort : ''}/api/stockfish`;
+            return this._proxyUrl('stockfish');
         }
         const port = (this.serverPorts && this.serverPorts.stockfish) || 11211;
         return this.getApiBaseUrl(port);
     }
     get shogiUrl() {
         if (this._useProxy()) {
-            return `${this.protocol}//${this.currentHost}${this.currentPort ? ':' + this.currentPort : ''}/api/shogi`;
+            return this._proxyUrl('shogi');
         }
         const port = (this.serverPorts && this.serverPorts.yaneuraou) || 11212;
         return this.getApiBaseUrl(port);
     }
     get goUrl() {
         if (this._useProxy()) {
-            return `${this.protocol}//${this.currentHost}${this.currentPort ? ':' + this.currentPort : ''}/api/go`;
+            return this._proxyUrl('go');
         }
         const port = (this.serverPorts && this.serverPorts.katago) || 11213;
         return this.getApiBaseUrl(port);
