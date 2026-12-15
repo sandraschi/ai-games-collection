@@ -6,12 +6,11 @@ Accepts a position ID (GNU Backgammon format) and dice roll, returns
 the best move and equity computed by gnubg's neural net evaluation.
 """
 
+import asyncio
 import os
 import re
 import subprocess
 import sys
-
-import asyncio
 
 import aiohttp_cors
 from aiohttp import web
@@ -19,6 +18,8 @@ from aiohttp import web
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import logging
+
+from engine_input import single_line, whole_number
 
 logging.basicConfig(
     level=logging.INFO,
@@ -109,6 +110,8 @@ async def handle_move(request):
                 {"success": False, "error": "dice must be an array of 2 integers"},
                 status=400,
             )
+        position_id = single_line(position_id, 40)
+        dice = [whole_number(die, 1, 6) for die in dice]
 
         result = await asyncio.to_thread(get_best_move, position_id, dice)
 
