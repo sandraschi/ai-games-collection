@@ -19,6 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import logging
 
+from engine_input import single_line, whole_number
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -199,8 +201,8 @@ async def handle_move(request):
     """Handle Hex move requests with real MoHex engine"""
     try:
         data = await request.json()
-        board = data.get("board", "")
-        boardsize = data.get("boardsize", 11)
+        board = single_line(data.get("board") or " ")
+        boardsize = whole_number(data.get("boardsize", 11), 0, 20)
         player = data.get("player", "black")
         level = min(5, max(1, data.get("level", 3)))
 

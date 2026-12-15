@@ -19,6 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import logging
 
+from engine_input import clean_fen, whole_number
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -51,20 +53,25 @@ class StockfishEngine:
         self.lock = threading.Lock()
 
     def start(self):
-        """Start the Stockfish process"""
+        """Start the Stockfish process, again if it has died"""
+        if self.process is not None and self.process.poll() is not None:
+            logger.warning("Stockfish had exited, restarting it")
+            self.process = None
         if self.process is None:
             try:
                 self.process = subprocess.Popen(
                     [self.path],
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
                     text=True,
                     bufsize=1,
                 )
-                # Initialize engine
+                # Initialize engine. Every command that answers must be read to
+                # its own last line, or all later answers are one step behind.
                 self._send_command("uci")
-                self._send_command("isready")
+                self._read_until("uciok")
+                self._sync()
                 logger.info("Stockfish engine started successfully")
             except Exception as e:
                 logger.error(f"Failed to start Stockfish: {e}")
@@ -90,43 +97,36 @@ class StockfishEngine:
             except Exception as e:
                 logger.error(f"Error sending command '{command}': {e}")
 
-    def _read_response(self):
-        """Read response from Stockfish"""
-        if not self.process:
-            return ""
+    def _read_until(self, keyword):
+        """Read lines up to the one that starts with keyword and return that line"""
+        for line in self.process.stdout:
+            if line.split()[:1] == [keyword]:
+                return line.strip()
+        raise Exception("Stockfish stopped unexpectedly")
 
-        response = ""
-        try:
-            # Read until we get a response or timeout
-            import time
+    def _sync(self):
+        """Wait until Stockfish has handled everything sent so far"""
+        self._send_command("isready")
+        self._read_until("readyok")
 
-            start_time = time.time()
-            while time.time() - start_time < 10:  # 10 second timeout
-                line = self.process.stdout.readline().strip()
-                if line:
-                    response += line + "\n"
-                    # Check for common termination patterns
-                    if "bestmove" in line or "readyok" in line:
-                        break
-                else:
-                    time.sleep(0.01)  # Small delay to avoid busy waiting
-        except Exception as e:
-            logger.error(f"Error reading response: {e}")
-
-        return response
-
-    def get_best_move(self, fen, depth=10):
-        """Get best move for position"""
+    def is_ready(self):
+        """Check that Stockfish answers, without starting a search"""
         with self.lock:
+            self.start()
             if not self.process:
-                self.start()
-                if not self.process:
-                    raise Exception("Stockfish engine not available")
+                return False
+            self._sync()
+            return True
+
+    def get_best_move(self, fen, depth=10, movetime=2000):
+        """Get best move for position. fen must come from clean_fen()."""
+        with self.lock:
+            self.start()
+            if not self.process:
+                raise Exception("Stockfish engine not available")
 
             try:
-                # Drain stale output from previous requests (prevents engine desync)
-                self._send_command("isready")
-                self._read_response()
+                self._sync()
 
                 # Set position
                 self._send_command(f"position fen {fen}")
@@ -136,21 +136,11 @@ class StockfishEngine:
                 self._send_command(f"setoption name Skill Level value {skill}")
 
                 # Request best move
-                self._send_command("go movetime 2000")  # 2 second thinking time
-
-                # Read response
-                response = self._read_response()
-
-                # Parse best move
-                for line in response.split("\n"):
-                    if line.startswith("bestmove"):
-                        parts = line.split()
-                        if len(parts) >= 2:
-                            move = parts[1]
-                            if move != "(none)":
-                                return move
-
-                raise Exception("No best move found in Stockfish response")
+                self._send_command(f"go movetime {movetime}")
+                move = self._read_until("bestmove").split()[1]
+                if move == "(none)":
+                    raise ValueError("no legal move, the game is over")
+                return move
 
             except Exception as e:
                 logger.error(f"Error getting best move: {e}")
@@ -165,16 +155,14 @@ async def handle_move(request):
     """Handle chess move requests with real Stockfish engine"""
     try:
         data = await request.json()
-        fen = data.get("fen", "")
-        depth = data.get("depth", 10)
+        fen = clean_fen(data.get("fen", ""))
+        depth = whole_number(data.get("depth", 10), 0, 30)
+        movetime = whole_number(data.get("movetime", 2000), 50, 2000)
 
-        if not fen:
-            return web.json_response(
-                {"success": False, "error": "No FEN position provided"}, status=400
-            )
-
-        # Get best move from Stockfish
-        move = stockfish_engine.get_best_move(fen, depth)
+        # In a thread, so that other requests are answered during the search
+        move = await asyncio.to_thread(
+            stockfish_engine.get_best_move, fen, depth, movetime
+        )
 
         logger.info(f"Stockfish move for {fen[:20]}...: {move}")
 
@@ -187,6 +175,8 @@ async def handle_move(request):
             }
         )
 
+    except (ValueError, AttributeError) as e:
+        return web.json_response({"success": False, "error": str(e)}, status=400)
     except Exception as e:
         logger.error(f"Error in handle_move: {e}")
         return web.json_response({"success": False, "error": str(e)}, status=500)
@@ -196,10 +186,7 @@ async def handle_status(request):
     """Status endpoint"""
     try:
         # Test if Stockfish is responsive
-        test_move = stockfish_engine.get_best_move(
-            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", 5
-        )
-        ready = bool(test_move and len(test_move) >= 4)
+        ready = await asyncio.to_thread(stockfish_engine.is_ready)
 
         return web.json_response(
             {

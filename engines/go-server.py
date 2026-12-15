@@ -14,12 +14,17 @@ from pathlib import Path
 
 import aiohttp_cors
 from aiohttp import web
+from engine_input import single_line, whole_number
 
 
 class KataGoEngine:
     def __init__(self, exe_path):
         self.exe_path = exe_path
         self.process = None
+
+    def is_running(self):
+        """KataGo exits at once when it has no network file"""
+        return self.process is not None and self.process.returncode is None
 
     async def start(self):
         """Start KataGo process"""
@@ -95,9 +100,9 @@ async def handle_get_move(request):
     """Handle move requests from frontend"""
     try:
         data = await request.json()
-        board_size = data.get("board_size", 19)
-        moves = data.get("moves", [])
-        komi = data.get("komi", 7.5)
+        board_size = whole_number(data.get("board_size", 19), 2, 19)
+        moves = [single_line(move, 12) for move in data.get("moves", [])]
+        komi = float(data.get("komi", 7.5))
 
         print(f"📩 Go move request: Size={board_size}, Moves={len(moves)}")
 
@@ -127,7 +132,7 @@ async def handle_status(request):
             "engine": "KataGo",
             "version": "v1.15.3",
             "strength": "AlphaGo Level (~5000 ELO)",
-            "ready": engine is not None,
+            "ready": engine is not None and engine.is_running(),
         }
     )
 

@@ -17,6 +17,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import logging
 
+from engine_input import single_line, whole_number
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -76,8 +78,8 @@ class EdaxEngine:
                 move = self._parse_best_move(stdout)
                 if not move:
                     raise Exception(
-                        f"No best move found in Edax output.\n"
-                        f"stdout (last 30 lines):\n"
+                        "No best move found in Edax output.\n"
+                        "stdout (last 30 lines):\n"
                         + "\n".join(stdout.strip().splitlines()[-30:])
                     )
                 return move
@@ -121,6 +123,8 @@ async def handle_move(request):
                 {"success": False, "error": "Invalid board: must be 64-char string"},
                 status=400,
             )
+        board = single_line(board, 64)
+        depth = whole_number(depth, 1, 30)
 
         move = edax_engine.get_best_move(board, depth)
         logger.info(f"Edax move for board {board[:16]}...: {move}")

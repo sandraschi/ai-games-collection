@@ -7,7 +7,7 @@ let currentMoveIndex = 0;
 let gameBoardState = null;
 let gameMoves = [];
 let stockfishAnalysis = [];
-const STOCKFISH_URL = 'http://127.0.0.1:11211';
+const stockfishUrl = () => window.apiConfig ? window.apiConfig.stockfishUrl : 'http://127.0.0.1:11211';
 let blunders = [];
 let currentBlunder = null;
 let blunderBoardState = null;
@@ -198,7 +198,7 @@ async function analyzeGameWithStockfish() {
         const fen = boardToFEN(side);
 
         try {
-            const resp = await fetch(STOCKFISH_URL + '/api/move', {
+            const resp = await fetch(`${stockfishUrl()}/api/move`, {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({fen, depth: 10, movetime: 1000}),

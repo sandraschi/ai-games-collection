@@ -1,4 +1,4 @@
-const API = 'http://localhost:11216';
+const API = apiConfig.openspielUrl;
 
 let games = [];
 let selectedGame = null;
@@ -49,7 +49,7 @@ const gameParamsEl = document.getElementById('gameParams');
 
 async function fetchGames() {
     try {
-        const resp = await fetch(API + '/api/games');
+        const resp = await fetch(`${API}/api/games`);
         const data = await resp.json();
         if (data.success) games = data.games;
     } catch (e) {
@@ -114,7 +114,7 @@ function selectGame(name) {
             let html = '<strong style="color:#aaa;font-size:13px;">Parameters:</strong> ';
             for (const k of keys) {
                 const p = g.parameters[k];
-                html += '<label>' + k.replace(/_/g, ' ') + ' <input type="text" id="param_' + k + '" value="' + (p.default_value || '') + '" size="4"></label> ';
+                html += '<label>' + k.replace(/_/g, ' ') + ' <input type="text" id="param_' + k + '" value="' + (p?.default_value ?? p ?? '') + '" size="4"></label> ';
             }
             gameParamsEl.innerHTML = html;
         }
@@ -148,7 +148,7 @@ async function startGame() {
     gameStatus.textContent = 'Starting ' + selectedGame + '...';
     const ai = mode === 'human' ? 'mcts' : mode;
     try {
-        const resp = await fetch(API + '/api/move', {
+        const resp = await fetch(`${API}/api/move`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -166,9 +166,11 @@ async function startGame() {
             legalActions = data.legal_actions || [];
             isTerminal = data.is_terminal || false;
             returns = data.returns || null;
-            updateUI(null);
+            updateUI(data.action);
             if (!isTerminal && mode !== 'human') {
-                setTimeout(() => aiMove(0), 500);
+                setTimeout(() => aiMove(data.next_player), 500);
+            } else if (!isTerminal) {
+                gameStatus.textContent = 'The AI opened with ' + data.action + '. Your move: click an action.';
             }
         } else {
             gameStatus.textContent = 'Error: ' + (data.error || 'Unknown');
@@ -190,7 +192,7 @@ async function humanMove(action) {
 
 async function sendMove(action, player) {
     try {
-        const resp = await fetch(API + '/api/move', {
+        const resp = await fetch(`${API}/api/move`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -225,7 +227,7 @@ async function aiMove(player) {
     if (isTerminal || legalActions.length === 0) return;
     gameStatus.textContent = 'AI thinking (player ' + player + ')...';
     try {
-        const resp = await fetch(API + '/api/move', {
+        const resp = await fetch(`${API}/api/move`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -278,13 +280,13 @@ function updateUI(action) {
 
     // Show legal actions as buttons
     let html = '';
-    const maxShow = Math.min(legalActions.length, 60);
+    const maxShow = Math.min(legalActions.length, 250);
     for (let i = 0; i < maxShow; i++) {
         const a = legalActions[i];
         html += '<button onclick="humanMove(\'' + a + '\')">' + a + '</button>';
     }
-    if (legalActions.length > 60) {
-        html += '<span style="color:#666;font-size:12px;padding:6px;">... and ' + (legalActions.length - 60) + ' more</span>';
+    if (legalActions.length > 250) {
+        html += '<span style="color:#666;font-size:12px;padding:6px;">... and ' + (legalActions.length - 250) + ' more</span>';
     }
     actionList.innerHTML = html;
     drawBoard();

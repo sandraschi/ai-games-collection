@@ -17,6 +17,7 @@ from pathlib import Path
 
 import aiohttp_cors
 from aiohttp import web
+from engine_input import single_line, whole_number
 
 # Suppress noisy connection errors that aren't actual crashes
 logging.getLogger("asyncio").setLevel(logging.WARNING)
@@ -155,10 +156,10 @@ async def handle_get_move(request):
 
         try:
             data = await request.json()
-            sfen = data.get("sfen")
+            sfen = single_line(data.get("sfen"), 200)
             skill = data.get("skill", 5)
-            btime = data.get("btime", 1000)
-            wtime = data.get("wtime", 1000)
+            btime = whole_number(data.get("btime", 1000), 0, 60000)
+            wtime = whole_number(data.get("wtime", 1000), 0, 60000)
 
             print(
                 f"📩 Shogi move request from {client_ip}: Skill={skill}, Time={btime}ms"
@@ -171,6 +172,8 @@ async def handle_get_move(request):
             move = await engine.get_best_move(sfen, skill, btime, wtime)
 
             print(f"[OK] Best move: {move}")
+            if not move:
+                raise RuntimeError("YaneuraOu gave no move (is its model file installed?)")
 
             return web.json_response(
                 {
@@ -197,7 +200,10 @@ async def handle_status(request):
             "engine": "YaneuraOu",
             "version": "v9.10 (ふかうら王)",
             "strength": "World Champion Level",
-            "ready": engine is not None,
+            # YaneuraOu exits when it has no model file, so check the process
+            "ready": engine is not None
+            and engine.process is not None
+            and engine.process.returncode is None,
         }
     )
 

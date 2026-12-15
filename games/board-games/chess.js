@@ -228,7 +228,7 @@ function handleSquareClick(row, col) {
     if (isBoardLocked) return;
     if (selectedSquare) {
         const [selectedRow, selectedCol] = selectedSquare;
-        if (isValidMove(selectedRow, selectedCol, row, col)) {
+        if (isLegalMove(selectedRow, selectedCol, row, col)) {
             makeMove(selectedRow, selectedCol, row, col);
         }
         clearSelection();
@@ -248,7 +248,7 @@ function highlightValidMoves(row, col) {
         const c = parseInt(square.dataset.col);
         if (r === row && c === col) {
             square.classList.add('selected');
-        } else if (isValidMove(row, col, r, c)) {
+        } else if (isLegalMove(row, col, r, c)) {
             square.classList.add('valid-move');
         }
     });
@@ -344,7 +344,80 @@ function isPathBlocked(fromRow, fromCol, toRow, toCol) {
     return false;
 }
 
-function makeMove(fromRow, fromCol, toRow, toCol) {
+// === Rules beyond piece movement: check, legal moves, end of game ===
+
+function isKingAttacked(color) {
+    let king = null;
+    const enemies = [];
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+            const piece = board[r][c];
+            if (!piece) continue;
+            if (piece.color !== color) enemies.push([r, c, piece]);
+            else if (piece.type === 'king') king = [r, c];
+        }
+    }
+    if (!king) return false;
+    return enemies.some(([r, c, piece]) => piece.type === 'king'
+        ? Math.max(Math.abs(r - king[0]), Math.abs(c - king[1])) === 1
+        : isValidMove(r, c, king[0], king[1]));
+}
+
+function leavesKingInCheck(fromRow, fromCol, toRow, toCol) {
+    const piece = board[fromRow][fromCol];
+    const captured = board[toRow][toCol];
+    board[toRow][toCol] = piece;
+    board[fromRow][fromCol] = null;
+    const inCheck = isKingAttacked(piece.color);
+    board[fromRow][fromCol] = piece;
+    board[toRow][toCol] = captured;
+    return inCheck;
+}
+
+function isLegalMove(fromRow, fromCol, toRow, toCol) {
+    if (!isValidMove(fromRow, fromCol, toRow, toCol)) return false;
+    const piece = board[fromRow][fromCol];
+    if (piece.type === 'king' && Math.abs(toCol - fromCol) === 2) {
+        // No castling out of check or through an attacked square
+        if (isKingAttacked(piece.color)) return false;
+        if (leavesKingInCheck(fromRow, fromCol, fromRow, (fromCol + toCol) / 2)) return false;
+    }
+    return !leavesKingInCheck(fromRow, fromCol, toRow, toCol);
+}
+
+function hasLegalMove(color) {
+    for (let i = 0; i < 64; i++) {
+        const piece = board[i >> 3][i & 7];
+        if (!piece || piece.color !== color) continue;
+        for (let j = 0; j < 64; j++) {
+            if (isLegalMove(i >> 3, i & 7, j >> 3, j & 7)) return true;
+        }
+    }
+    return false;
+}
+
+// Half moves since the last capture or pawn move
+function halfmoveClock() {
+    let count = 0;
+    for (let i = moveHistory.length - 1; i >= 0; i--) {
+        if (moveHistory[i].captured || moveHistory[i].piece.type === 'pawn') break;
+        count++;
+    }
+    return count;
+}
+
+// Text of the result, or null while the game goes on
+function gameResult() {
+    if (!hasLegalMove(currentPlayer)) {
+        if (!isKingAttacked(currentPlayer)) return 'Stalemate! Draw.';
+        return `Checkmate! ${currentPlayer === 'white' ? 'Black' : 'White'} wins.`;
+    }
+    if (board.flat().filter(Boolean).length === 2) return 'Game Over: draw, only the kings are left.';
+    if (halfmoveClock() >= 100) return 'Game Over: draw by the 50-move rule.';
+    return null;
+}
+
+function makeMove(fromRow, fromCol, toRow, toCol, promotion = 'queen') {
     console.log('Original makeMove called with:', fromRow, fromCol, 'to', toRow, toCol);
     console.log('Board exists:', !!board, 'board length:', board ? board.length : 'N/A');
     console.log('Board piece at source:', board[fromRow] ? board[fromRow][fromCol] : 'invalid row');
@@ -409,7 +482,8 @@ function makeMove(fromRow, fromCol, toRow, toCol) {
         piece.hasMoved = true;
     }
 
-    board[toRow][toCol] = piece;
+    const promotes = piece.type === 'pawn' && (toRow === 0 || toRow === 7);
+    board[toRow][toCol] = promotes ? { type: promotion, color: piece.color } : piece;
     board[fromRow][fromCol] = null;
     console.log('Board updated. New piece at destination:', board[toRow][toCol]);
 
@@ -517,7 +591,7 @@ function _analyzeCurrentPosition() {
     const lastMove = moveHistory[moveHistory.length - 1];
     // Mark the last move as "analyze pending"
     lastMove._analysis = 'pending';
-    fetch(window.apiConfig.stockfishUrl + '/api/move', {
+    fetch(`${window.apiConfig.stockfishUrl}/api/move`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fen, depth: 12, movetime: 2000 }),
@@ -554,7 +628,8 @@ function resumeGame() {
 
 function updateStatus() {
     const status = document.getElementById('status');
-    status.textContent = `${currentPlayer.charAt(0).toUpperCase() + currentPlayer.slice(1)}'s Turn`;
+    const turn = `${currentPlayer.charAt(0).toUpperCase() + currentPlayer.slice(1)}'s Turn`;
+    status.textContent = gameResult() || (isKingAttacked(currentPlayer) ? `${turn} - check!` : turn);
 }
 
 function updateCapturedPieces() {
@@ -1191,14 +1266,19 @@ function boardToFEN() {
     // Active color
     fen += ' ' + (currentPlayer === 'white' ? 'w' : 'b');
 
-    // Castling rights (simplified - assume all available at start)
-    fen += ' KQkq';
+    // Castling rights: king and rook on their squares and not moved yet
+    const unmoved = (row, col, type) =>
+        board[row][col] && board[row][col].type === type && !board[row][col].hasMoved;
+    const rights = [['K', 7, 7], ['Q', 7, 0], ['k', 0, 7], ['q', 0, 0]]
+        .filter(([, row, col]) => unmoved(row, 4, 'king') && unmoved(row, col, 'rook'))
+        .map(([flag]) => flag).join('');
+    fen += ' ' + (rights || '-');
 
     // En passant target square (simplified)
     fen += ' -';
 
-    // Halfmove clock (simplified)
-    fen += ' 0';
+    // Halfmove clock
+    fen += ' ' + halfmoveClock();
 
     // Fullmove number
     fen += ' ' + Math.floor(moveHistory.length / 2 + 1);
@@ -1318,7 +1398,9 @@ function executeStockfishMove(uciMove, player = null) {
     // Execute the move (bypass validation for AI moves since they come from server)
     console.log('🔄 About to execute move directly');
     try {
-        originalMakeMove(fromRow, fromCol, toRow, toCol);
+        const promotion = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[uciMove[4]];
+        originalMakeMove(fromRow, fromCol, toRow, toCol, promotion);
+        const result = gameResult();
         console.log('OK: Stockfish move executed successfully');
 
         // Keep highlight for a moment after move
@@ -1333,19 +1415,26 @@ function executeStockfishMove(uciMove, player = null) {
         if (wasAiVsAiMode && !aiVsAiPaused) {
             const statusEl = document.getElementById('aiVsAiStatus');
             if (statusEl) {
-                statusEl.textContent = `▶️ ${currentPlayer.toUpperCase()}'s turn next...`;
+                statusEl.textContent = result ? `🏁 ${result}` : `▶️ ${currentPlayer.toUpperCase()}'s turn next...`;
             }
-            // The makeMove override will handle triggering the next AI move
+            if (!result) {
+                setTimeout(() => {
+                    if (aiVsAiMode && !aiVsAiPaused) getAIMoveForPlayer(currentPlayer);
+                }, moveDelay);
+            }
         }
 
         // Show move confirmation briefly
         const statusEl = document.getElementById('status');
         const originalStatus = statusEl.textContent;
-        statusEl.textContent = `OK: AI moved! ${currentPlayer === 'white' ? 'Your' : 'Black\'s'} turn`;
-
-        setTimeout(() => {
-            statusEl.textContent = originalStatus;
-        }, 2000);
+        if (!result && !wasAiVsAiMode) {
+            const shown = `OK: AI moved! ${currentPlayer === 'white' ? 'Your' : 'Black\'s'} turn`;
+            statusEl.textContent = shown;
+            setTimeout(() => {
+                // Only if nothing newer is shown by then
+                if (statusEl.textContent === shown) statusEl.textContent = originalStatus;
+            }, 2000);
+        }
 
         // Re-enable AI and reset flags
         aiEnabled = wasAIEnabled;
@@ -1365,17 +1454,6 @@ function executeStockfishMove(uciMove, player = null) {
         aiThinkingNow = false;
         document.getElementById('aiThinking').style.display = 'none';
     }
-    console.error('Invalid Stockfish move:', uciMove);
-    clearAIMoveHighlight();
-    const statusEl = document.getElementById('aiVsAiStatus');
-    if (wasAiVsAiMode && statusEl) {
-        statusEl.textContent = 'ERROR: Invalid move - Game may be over';
-    }
-    // Re-enable AI and reset flags
-    aiEnabled = wasAIEnabled;
-    aiVsAiMode = wasAiVsAiMode;
-    aiThinkingNow = false;
-    document.getElementById('aiThinking').style.display = 'none';
 }
 
 function playMoveSound() {
