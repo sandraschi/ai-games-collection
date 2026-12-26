@@ -10,6 +10,7 @@
 - **Board-game multiplayer rebuilt** on Firebase RTDB (games/{game_id} nodes, anonymous sign-in) replacing the dead WebSocket server; gateway now reports all engines incl. OpenSpiel; engine ports corrected in /api/config.
 
 ### Fixed
+- **AI coaching tools can be called again**: `intelligent_game_analysis`, `adaptive_learning_session` and `design_coaching_program` asked the client for an internal `ctx` argument, always reported sampling as unavailable, and sent prompts in a format FastMCP 3 rejects (fleet BUG-118).
 - **Chess against Stockfish works again.** The engine wrapper was one answer behind and reported "No best move found" forever.
 - **Chess page**: AI vs AI continues after the first move, pawns promote, moves that leave the own king in check are refused, and checkmate, stalemate and draws end the game.
 - **OpenSpiel**: the player's move is really played (it was ignored, the AI moved for both sides), dice and cards are handled automatically, and the buttons show the moves of the current position.

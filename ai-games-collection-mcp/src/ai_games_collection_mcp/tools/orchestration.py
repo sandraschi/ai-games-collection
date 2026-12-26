@@ -1,7 +1,7 @@
 import logging
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 
 from ..services.game_service import game_service
 from ..services.orchestration_service import orchestration_service
@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 def register_orchestration_tools(mcp: FastMCP):
     @mcp.tool()
     async def intelligent_game_analysis(
-        ctx,
+        ctx: Context,
         game_id: str,
         game_type: str = "chess",
         analysis_goal: str = "comprehensive_evaluation",
@@ -49,7 +49,7 @@ def register_orchestration_tools(mcp: FastMCP):
 
     @mcp.tool()
     async def adaptive_learning_session(
-        ctx,
+        ctx: Context,
         player_id: str,
         game_type: str = "chess",
         duration_minutes: int = 30,
@@ -80,7 +80,7 @@ def register_orchestration_tools(mcp: FastMCP):
 
     @mcp.tool()
     async def design_coaching_program(
-        ctx,
+        ctx: Context,
         player_id: str,
         game_type: str = "chess",
         intensity: str = "regular",

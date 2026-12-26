@@ -23,21 +23,20 @@ import logging
 from datetime import datetime
 from typing import Any
 
-# FastMCP sampling imports (2.14.3+)
-try:
-    from fastmcp.server.auth.providers.anthropic import AnthropicSamplingHandler
-    from fastmcp.server.auth.providers.openai import OpenAISamplingHandler
-    from fastmcp.server.sampling import SamplingContext, SamplingHandler
-
-    SAMPLING_AVAILABLE = True
-except ImportError:
-    SAMPLING_AVAILABLE = False
-    SamplingContext = None
-    SamplingHandler = None
-    AnthropicSamplingHandler = None
-    OpenAISamplingHandler = None
+from fastmcp import Context
+from fastmcp.server.sampling import SamplingResult
 
 logger = logging.getLogger("ai_games_collection_mcp.sampling")
+
+
+def _reply_dict(result: SamplingResult) -> dict[str, Any]:
+    """Turn a sampling result into the reply text and tool calls the extractors below read."""
+    tool_calls = []
+    for message in result.history:
+        for block in message.content_as_list:
+            if block.type == "tool_use":
+                tool_calls.append({"name": block.name})
+    return {"content": result.text or "", "tool_calls": tool_calls}
 
 
 class SamplingOrchestrator:
@@ -50,7 +49,7 @@ class SamplingOrchestrator:
     """
 
     def __init__(self):
-        self.sampling_available = SAMPLING_AVAILABLE
+        self.sampling_available = True
         self.anthropic_handler = None
         self.openai_handler = None
         self.performance_metrics = {
@@ -61,20 +60,9 @@ class SamplingOrchestrator:
             "error_rate": 0,
         }
 
-        if self.sampling_available:
-            try:
-                self.anthropic_handler = AnthropicSamplingHandler()
-            except Exception as e:
-                logger.warning(f"Anthropic handler initialization failed: {e}")
-
-            try:
-                self.openai_handler = OpenAISamplingHandler()
-            except Exception as e:
-                logger.warning(f"OpenAI handler initialization failed: {e}")
-
     async def orchestrate_analysis(
         self,
-        ctx: "SamplingContext",
+        ctx: Context,
         prompt: str,
         tools: list[dict[str, Any]],
         max_iterations: int = 10,
@@ -106,11 +94,12 @@ class SamplingOrchestrator:
         try:
             # Execute orchestrated analysis
             result = await ctx.sample(
-                messages=[{"role": "user", "content": prompt}],
+                messages=prompt,
                 tools=tools,
                 max_tokens=4000,
                 temperature=0.3,  # Balanced creativity vs consistency
             )
+            result = _reply_dict(result)
 
             execution_time = asyncio.get_event_loop().time() - start_time
             self.performance_metrics["orchestrations_completed"] += 1
@@ -152,7 +141,7 @@ class SamplingOrchestrator:
 
     async def orchestrate_learning_session(
         self,
-        ctx: "SamplingContext",
+        ctx: Context,
         prompt: str,
         tools: list[dict[str, Any]],
         session_duration: int,
@@ -185,11 +174,12 @@ class SamplingOrchestrator:
         """
 
         result = await ctx.sample(
-            messages=[{"role": "user", "content": enhanced_prompt}],
+            messages=enhanced_prompt,
             tools=tools,
             max_tokens=3000,
             temperature=0.4,  # Slightly more creative for learning engagement
         )
+        result = _reply_dict(result)
 
         return {
             "exercises_count": len(result.get("tool_calls", [])),
@@ -203,7 +193,7 @@ class SamplingOrchestrator:
 
     async def orchestrate_coaching_program(
         self,
-        ctx: "SamplingContext",
+        ctx: Context,
         prompt: str,
         tools: list[dict[str, Any]],
         context: dict[str, Any] | None = None,
@@ -239,11 +229,12 @@ class SamplingOrchestrator:
         """
 
         result = await ctx.sample(
-            messages=[{"role": "user", "content": enhanced_prompt}],
+            messages=enhanced_prompt,
             tools=tools,
             max_tokens=5000,
             temperature=0.2,  # More consistent for program design
         )
+        result = _reply_dict(result)
 
         return {
             "curriculum": self._extract_curriculum(result),
@@ -485,7 +476,7 @@ orchestration_service = get_sampling_orchestrator()
 
 # Convenience functions for common operations
 async def orchestrate_game_analysis(
-    ctx: "SamplingContext",
+    ctx: Context,
     game_type: str,
     position: str,
     analysis_goal: str = "comprehensive_evaluation",
@@ -507,7 +498,7 @@ async def orchestrate_game_analysis(
 
 
 async def orchestrate_learning_session(
-    ctx: "SamplingContext",
+    ctx: Context,
     session_goal: str,
     game_type: str,
     duration_minutes: int = 60,
