@@ -2,90 +2,148 @@ Param([switch]$Headless, [switch]$NoEngines)
 
 if ($Headless -and -not $env:AI_GAMES_HEADLESS_HANDOFF) {
     $env:AI_GAMES_HEADLESS_HANDOFF = '1'
-    Start-Process pwsh -ArgumentList '-NoProfile', '-File', $PSCommandPath, '-Headless' -WindowStyle Hidden
+    $shellExe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { 'pwsh' } else { 'powershell' }
+    Start-Process $shellExe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Headless' -WindowStyle Hidden
     exit
 }
 
 $ErrorActionPreference = "Continue"
 $ScriptRoot = Split-Path -Parent $PSCommandPath
 $BackendPort = 10987
-$FleetStartPath = Join-Path $ScriptRoot "scripts\FleetStartMode.ps1"
-if (-not (Test-Path -LiteralPath $FleetStartPath)) {
-    Write-Host "ERROR: Missing vendored launcher helper: $FleetStartPath" -ForegroundColor Red
-    exit 1
-}
-. $FleetStartPath
+$LogsDir = Join-Path $ScriptRoot "logs"
+New-Item -ItemType Directory -Force -Path $LogsDir | Out-Null
 
-$FrontendPort = 10986
+$FleetStartPath = Join-Path $ScriptRoot "scripts\FleetStartMode.ps1"
+if (Test-Path -LiteralPath $FleetStartPath) {
+    . $FleetStartPath
+}
+
 $EnginePorts = @(11211, 11212, 11213, 11216)
 
 # Native engine wiring: registry ports (11211-11213, 11216), same scheme as Docker mode.
-# Gateway reads STOCKFISH_URL/GO_URL/SHOGI_URL/OPENSPIEL_URL; engine servers read their *PORT vars.
 $env:AI_STOCKFISH_PORT = "11211"
-$env:KATAGO_PORT = "11213"
 $env:YANEURAOU_PORT = "11212"
-$env:STOCKFISH_URL = "http://localhost:11211"
-$env:GO_URL = "http://localhost:11213"
-$env:SHOGI_URL = "http://localhost:11212"
+$env:KATAGO_PORT = "11213"
 $env:OPENSPIEL_PORT = "11216"
+$env:STOCKFISH_URL = "http://localhost:11211"
+$env:SHOGI_URL = "http://localhost:11212"
+$env:GO_URL = "http://localhost:11213"
 $env:OPENSPIEL_URL = "http://localhost:11216"
+
+# Resolve project venv Python (avoid hidden pwsh + uv PATH failures)
+$VenvPython = Join-Path $ScriptRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path -LiteralPath $VenvPython)) {
+    Write-Host "Creating Python virtual environment via uv sync..." -ForegroundColor Yellow
+    Push-Location $ScriptRoot
+    uv sync
+    Pop-Location
+}
+if (-not (Test-Path -LiteralPath $VenvPython)) {
+    Write-Host "ERROR: Missing $VenvPython. Run 'uv sync' in $ScriptRoot first." -ForegroundColor Red
+    exit 1
+}
 
 Write-Host 'Starting ai-games-collection...' -ForegroundColor Cyan
 
-# Port zombie clearing
+# Port zombie clearing (single query, filtered in memory)
 $PortsToClear = @($BackendPort) + $EnginePorts
-foreach ($port in $PortsToClear) {
-    Get-NetTCPConnection -LocalPort $port -ErrorAction SilentlyContinue |
-        ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+$existingListeners = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+    Where-Object { $PortsToClear -contains $_.LocalPort }
+foreach ($conn in $existingListeners) {
+    Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
 }
 
-# Start engine servers
+# Start engine servers directly with the project venv Python
+$EngineDefs = @(
+    @{ Name = "Stockfish"; Key = "stockfish"; Script = "engines\stockfish-server.py";  Port = 11211; Health = "/api/status" },
+    @{ Name = "YaneuraOu"; Key = "shogi";     Script = "engines\shogi-server.py";      Port = 11212; Health = "/api/status" },
+    @{ Name = "KataGo";    Key = "go";        Script = "engines\go-server.py";         Port = 11213; Health = "/api/status" },
+    @{ Name = "OpenSpiel"; Key = "openspiel"; Script = "engines\open_spiel_server.py"; Port = 11216; Health = "/api/games" }
+)
+
 if (-not $NoEngines) {
     Write-Host 'Starting AI engines...' -ForegroundColor Cyan
-    $Engines = @(
-        @{Name="Stockfish";  Script="engines\stockfish-server.py";  Port=11211},
-        @{Name="KataGo";     Script="engines\go-server.py";         Port=11213},
-        @{Name="YaneuraOu";  Script="engines\shogi-server.py";      Port=11212},
-        @{Name="OpenSpiel";  Script="engines\open_spiel_server.py"; Port=11216}
-    )
-    foreach ($e in $Engines) {
-        Start-Process pwsh -WindowStyle Hidden -ArgumentList @(
-            "-NoProfile", "-Command",
-            "uv run python `"$($ScriptRoot)\$($e.Script)`""
-        )
-        Write-Host "  $($e.Name) starting on port $($e.Port)..." -ForegroundColor Gray
+    foreach ($eng in $EngineDefs) {
+        $scriptPath = Join-Path $ScriptRoot $eng.Script
+        if (-not (Test-Path -LiteralPath $scriptPath)) {
+            Write-Host "  $($eng.Name): skipped ($scriptPath missing)" -ForegroundColor Yellow
+            continue
+        }
+        $outLog = Join-Path $LogsDir "engine-$($eng.Key).stdout.log"
+        $errLog = Join-Path $LogsDir "engine-$($eng.Key).stderr.log"
+        $proc = Start-Process -FilePath $VenvPython `
+            -ArgumentList @($scriptPath) `
+            -WorkingDirectory $ScriptRoot `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput $outLog `
+            -RedirectStandardError $errLog `
+            -PassThru
+        Write-Host "  $($eng.Name) starting on port $($eng.Port) (PID $($proc.Id))..." -ForegroundColor Gray
     }
 }
 
-# Start FastAPI gateway
+# Start FastAPI gateway directly with project venv Python
 Write-Host 'Starting gateway...' -ForegroundColor Cyan
-$BackendJob = Start-Job -Name "games-backend" -ScriptBlock {
-    param($Root, $Port)
-    Set-Location $Root
-    uv run uvicorn web_sota.server:app --host 127.0.0.1 --port $Port --log-level warning
-} -ArgumentList $ScriptRoot, $BackendPort
+$gwOut = Join-Path $LogsDir "gateway.stdout.log"
+$gwErr = Join-Path $LogsDir "gateway.stderr.log"
+$GatewayProc = Start-Process -FilePath $VenvPython `
+    -ArgumentList @("-m", "uvicorn", "web_sota.server:app", "--host", "127.0.0.1", "--port", "$BackendPort", "--log-level", "warning") `
+    -WorkingDirectory $ScriptRoot `
+    -WindowStyle Hidden `
+    -RedirectStandardOutput $gwOut `
+    -RedirectStandardError $gwErr `
+    -PassThru
 
-# Readiness poll
+# Gateway readiness poll
+$gwReady = $false
 for ($i = 0; $i -lt 60; $i++) {
     try {
-        $r = Invoke-WebRequest -Uri "http://127.0.0.1:$BackendPort/health" -TimeoutSec 2 -UseBasicParsing -ErrorAction SilentlyContinue
-        if ($r.StatusCode -eq 200) { break }
+        $r = Invoke-WebRequest -Uri "http://127.0.0.1:$BackendPort/health" -TimeoutSec 2 -UseBasicParsing -ErrorAction Stop
+        if ($r.StatusCode -eq 200) { $gwReady = $true; break }
     } catch {}
     Start-Sleep 1
 }
 
-Write-Host "Gateway ready on http://127.0.0.1:$BackendPort" -ForegroundColor Green
+if ($gwReady) {
+    Write-Host "Gateway ready on http://127.0.0.1:$BackendPort (PID $($GatewayProc.Id))" -ForegroundColor Green
+} else {
+    Write-Host "WARNING: Gateway did not respond on :$BackendPort (see $gwErr)" -ForegroundColor Red
+}
+
+# Engine readiness report (up to 10s wait for engines to bind)
+if (-not $NoEngines) {
+    $deadline = (Get-Date).AddSeconds(10)
+    $upMap = @{}
+    while ((Get-Date) -lt $deadline) {
+        foreach ($eng in $EngineDefs) {
+            if ($upMap[$eng.Key]) { continue }
+            try {
+                $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$($eng.Port)$($eng.Health)" -TimeoutSec 1 -UseBasicParsing -ErrorAction Stop
+                if ($resp.StatusCode -eq 200) { $upMap[$eng.Key] = $true }
+            } catch {}
+        }
+        if ($upMap.Count -eq $EngineDefs.Count) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    foreach ($eng in $EngineDefs) {
+        if ($upMap[$eng.Key]) {
+            Write-Host "  $($eng.Name) ready on http://127.0.0.1:$($eng.Port)" -ForegroundColor Green
+        } else {
+            Write-Host "  $($eng.Name) NOT ready on :$($eng.Port) (check logs\engine-$($eng.Key).stderr.log)" -ForegroundColor Yellow
+        }
+    }
+}
+
 Write-Host "Games:    http://127.0.0.1:$BackendPort/" -ForegroundColor Yellow
-Write-Host "Engines:  Stockfish=11211  KataGo=11213  YaneuraOu=11212  OpenSpiel=11216" -ForegroundColor Gray
 Write-Host "AI disabled: start with -NoEngines or run just serve" -ForegroundColor DarkGray
 
-# Open browser
-Start-Process "http://127.0.0.1:$BackendPort/"
+# Open browser (unless -Headless)
+if (-not $Headless) {
+    Start-Process "http://127.0.0.1:$BackendPort/"
+}
 
-# Keep-alive
-while ($true) {
-    if ($BackendJob.State -eq "Completed" -or $BackendJob.State -eq "Failed") {
-        Receive-Job $BackendJob; break
-    }
+# Keep-alive while gateway runs
+while (-not $GatewayProc.HasExited) {
     Start-Sleep 2
 }
+Write-Host "Gateway exited with code $($GatewayProc.ExitCode). Check $gwErr" -ForegroundColor Red
