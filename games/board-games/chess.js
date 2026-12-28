@@ -1180,7 +1180,7 @@ async function getAIMoveForPlayer(player, customLevel = null) {
             skillLevel = player === 'white' ? whiteAILevel : blackAILevel;
         }
         const depth = Math.min(20, Math.floor(skillLevel / 2) + 5); // 5-20 depth
-        const moveTime = 100 + (skillLevel * 100); // 200ms - 2100ms
+        const moveTime = Math.min(2000, 100 + (skillLevel * 100)); // 100ms - 2000ms (capped to server limit)
 
         console.log(`Settings: Player=${player}, Skill=${skillLevel}, Depth=${depth}, Time=${moveTime}ms`);
 
@@ -1192,7 +1192,7 @@ async function getAIMoveForPlayer(player, customLevel = null) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                fen: fen,
+                fen: correctedFen,
                 skill: skillLevel,
                 depth: depth,
                 movetime: moveTime

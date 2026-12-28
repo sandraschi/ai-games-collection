@@ -227,7 +227,7 @@ async def start_background_tasks(app):
 
 
 def main():
-    port = int(os.environ.get("KATAGO_PORT", 10002))
+    port = int(os.environ.get("KATAGO_PORT", 11213))
 
     # Check if port is in use
     if is_port_in_use(port):
