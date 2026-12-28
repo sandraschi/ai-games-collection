@@ -96,3 +96,6 @@ katago/*.txt.gz
 katago/KataGoData/
 yaneuraou/YaneuraOu_*.exe
 yaneuraou/eval/
+engines/pikafish/
+engines/fairy-stockfish/
+engines/rapfi/

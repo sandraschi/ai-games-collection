@@ -6,8 +6,10 @@ Real Edax 4.6 Server - Uses actual Edax Othello AI engine
 import argparse
 import asyncio
 import os
+import re
 import subprocess
 import sys
+import tempfile
 import threading
 
 import aiohttp_cors
@@ -54,58 +56,64 @@ class EdaxEngine:
         else:
             logger.info(f"Edax binary found at: {self.path}")
 
-    def get_best_move(self, board_64, depth=21):
-        """Run Edax to get best move for a board position"""
+    def get_best_move(self, board_64, depth=12):
+        """Run Edax -solve to get best move for a board position (64 chars + space + X/O)."""
         with self.lock:
             if not os.path.isfile(self.path):
                 raise Exception("Edax engine binary not available")
 
+            pos_line = board_64.strip()
+            if len(pos_line) == 64:
+                pos_line = f"{pos_line} X"
+
+            tmp_path = None
             try:
-                cmd = f"setboard {board_64}\nlevel {depth}\ngo\nquit\n"
+                with tempfile.NamedTemporaryFile(
+                    mode="w", suffix=".pos", delete=False, encoding="ascii"
+                ) as tmp:
+                    tmp.write(pos_line + "\n")
+                    tmp_path = tmp.name
+
                 result = subprocess.run(
-                    [self.path],
-                    input=cmd,
+                    [self.path, "-l", str(depth), "-solve", tmp_path],
                     capture_output=True,
                     text=True,
-                    timeout=120,
+                    cwd=_script_dir,
+                    timeout=30,
                 )
 
                 stdout = result.stdout
-                stderr = result.stderr
-                if stderr:
-                    logger.debug(f"Edax stderr: {stderr.strip()}")
-
                 move = self._parse_best_move(stdout)
                 if not move:
                     raise Exception(
                         "No best move found in Edax output.\n"
-                        "stdout (last 30 lines):\n"
-                        + "\n".join(stdout.strip().splitlines()[-30:])
+                        + "\n".join(stdout.strip().splitlines()[-15:])
                     )
                 return move
 
             except subprocess.TimeoutExpired:
-                raise Exception("Edax engine timed out (120s)")
+                raise Exception("Edax engine timed out (30s)")
             except FileNotFoundError:
                 raise Exception(f"Edax binary not found at: {self.path}")
             except Exception as e:
                 logger.error(f"Error running Edax: {e}")
                 raise
+            finally:
+                if tmp_path and os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
 
     def _parse_best_move(self, output):
-        """Parse bestmove from Edax output"""
-        bestmove = None
+        """Parse first move of principal variation from Edax -solve table."""
         for line in output.splitlines():
-            line = line.strip()
-            if line.startswith("bestmove"):
-                parts = line.split()
+            m = re.match(r"^\s*\d+\|\s*\d+\s+[+-]?\d+\s+[\d:.]+\s+\d+\s+([A-Ha-h][1-8]|ps|PS)", line)
+            if m:
+                return m.group(1).lower()
+            line_s = line.strip()
+            if line_s.startswith("bestmove"):
+                parts = line_s.split()
                 if len(parts) >= 2 and parts[1] != "(none)":
-                    bestmove = parts[1]
-            elif line.startswith("=") and len(line) > 2 and bestmove is None:
-                candidate = line[1:].strip()
-                if len(candidate) == 2 and candidate.isalpha():
-                    bestmove = candidate
-        return bestmove
+                    return parts[1].lower()
+        return None
 
 
 edax_engine = EdaxEngine(EDAX_PATH)
