@@ -253,6 +253,34 @@ class ApiConfig {
         const port = (this.serverPorts && this.serverPorts.katago) || 11213;
         return this.getApiBaseUrl(port);
     }
+    get edaxUrl() {
+        if (this._useProxy()) {
+            return this._proxyUrl('edax');
+        }
+        const port = (this.serverPorts && this.serverPorts.edax) || 11214;
+        return this.getApiBaseUrl(port);
+    }
+    get pikafishUrl() {
+        if (this._useProxy()) {
+            return this._proxyUrl('pikafish');
+        }
+        const port = (this.serverPorts && this.serverPorts.pikafish) || 11351;
+        return this.getApiBaseUrl(port);
+    }
+    get fairyStockfishUrl() {
+        if (this._useProxy()) {
+            return this._proxyUrl('fairy-stockfish');
+        }
+        const port = (this.serverPorts && this.serverPorts.fairy_stockfish) || 11352;
+        return this.getApiBaseUrl(port);
+    }
+    get rapfiUrl() {
+        if (this._useProxy()) {
+            return this._proxyUrl('rapfi');
+        }
+        const port = (this.serverPorts && this.serverPorts.rapfi) || 11353;
+        return this.getApiBaseUrl(port);
+    }
 
     /**
      * Optimized fetch with connection pooling and caching

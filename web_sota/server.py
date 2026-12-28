@@ -131,7 +131,11 @@ async def api_config():
                 "stockfish": int(os.environ.get("AI_STOCKFISH_PORT", "11211")),
                 "go": int(os.environ.get("KATAGO_PORT", "11213")),
                 "shogi": int(os.environ.get("YANEURAOU_PORT", "11212")),
+                "edax": int(os.environ.get("EDAX_PORT", "11214")),
                 "openspiel": int(os.environ.get("OPENSPIEL_PORT", "11216")),
+                "pikafish": int(os.environ.get("PIKAFISH_PORT", "11351")),
+                "fairy_stockfish": int(os.environ.get("FAIRY_STOCKFISH_PORT", "11352")),
+                "rapfi": int(os.environ.get("RAPFI_PORT", "11353")),
                 "web": int(os.environ.get("WEB_PORT", "10986")),
             },
         }
@@ -149,7 +153,11 @@ async def api_status():
                 "stockfish": {"url": os.environ.get("STOCKFISH_URL", "http://localhost:11211")},
                 "shogi": {"url": os.environ.get("SHOGI_URL", "http://localhost:11212")},
                 "go": {"url": os.environ.get("GO_URL", "http://localhost:11213")},
+                "edax": {"url": os.environ.get("EDAX_URL", "http://localhost:11214")},
                 "openspiel": {"url": os.environ.get("OPENSPIEL_URL", "http://localhost:11216")},
+                "pikafish": {"url": os.environ.get("PIKAFISH_URL", "http://localhost:11351")},
+                "fairy_stockfish": {"url": os.environ.get("FAIRY_STOCKFISH_URL", "http://localhost:11352")},
+                "rapfi": {"url": os.environ.get("RAPFI_URL", "http://localhost:11353")},
             },
         }
     )
@@ -235,6 +243,9 @@ async def start_engines():
         ("gnubg", "gnubg-server.py"),
         ("openspiel", "open_spiel_server.py"),
         ("mohex", "mohex-server.py"),
+        ("pikafish", "pikafish-server.py"),
+        ("fairy_stockfish", "fairy-stockfish-server.py"),
+        ("rapfi", "rapfi-server.py"),
     ]
     results = []
     for name, script in engine_scripts:

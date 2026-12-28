@@ -18,17 +18,25 @@ if (Test-Path -LiteralPath $FleetStartPath) {
     . $FleetStartPath
 }
 
-$EnginePorts = @(11211, 11212, 11213, 11216)
+$EnginePorts = @(11211, 11212, 11213, 11214, 11216, 11351, 11352, 11353)
 
-# Native engine wiring: registry ports (11211-11213, 11216), same scheme as Docker mode.
+# Native engine wiring: registry ports, same scheme as Docker mode.
 $env:AI_STOCKFISH_PORT = "11211"
 $env:YANEURAOU_PORT = "11212"
 $env:KATAGO_PORT = "11213"
+$env:EDAX_PORT = "11214"
 $env:OPENSPIEL_PORT = "11216"
+$env:PIKAFISH_PORT = "11351"
+$env:FAIRY_STOCKFISH_PORT = "11352"
+$env:RAPFI_PORT = "11353"
 $env:STOCKFISH_URL = "http://localhost:11211"
 $env:SHOGI_URL = "http://localhost:11212"
 $env:GO_URL = "http://localhost:11213"
+$env:EDAX_URL = "http://localhost:11214"
 $env:OPENSPIEL_URL = "http://localhost:11216"
+$env:PIKAFISH_URL = "http://localhost:11351"
+$env:FAIRY_STOCKFISH_URL = "http://localhost:11352"
+$env:RAPFI_URL = "http://localhost:11353"
 
 # Resolve project venv Python (avoid hidden pwsh + uv PATH failures)
 $VenvPython = Join-Path $ScriptRoot ".venv\Scripts\python.exe"
@@ -55,10 +63,14 @@ foreach ($conn in $existingListeners) {
 
 # Start engine servers directly with the project venv Python
 $EngineDefs = @(
-    @{ Name = "Stockfish"; Key = "stockfish"; Script = "engines\stockfish-server.py";  Port = 11211; Health = "/api/status" },
-    @{ Name = "YaneuraOu"; Key = "shogi";     Script = "engines\shogi-server.py";      Port = 11212; Health = "/api/status" },
-    @{ Name = "KataGo";    Key = "go";        Script = "engines\go-server.py";         Port = 11213; Health = "/api/status" },
-    @{ Name = "OpenSpiel"; Key = "openspiel"; Script = "engines\open_spiel_server.py"; Port = 11216; Health = "/api/games" }
+    @{ Name = "Stockfish";       Key = "stockfish";       Script = "engines\stockfish-server.py";       Port = 11211; Health = "/api/status" },
+    @{ Name = "YaneuraOu";       Key = "shogi";           Script = "engines\shogi-server.py";           Port = 11212; Health = "/api/status" },
+    @{ Name = "KataGo";          Key = "go";              Script = "engines\go-server.py";              Port = 11213; Health = "/api/status" },
+    @{ Name = "Edax";            Key = "edax";            Script = "engines\edax-server.py";            Port = 11214; Health = "/api/status" },
+    @{ Name = "OpenSpiel";       Key = "openspiel";       Script = "engines\open_spiel_server.py";      Port = 11216; Health = "/api/games" },
+    @{ Name = "Pikafish";        Key = "pikafish";        Script = "engines\pikafish-server.py";        Port = 11351; Health = "/api/status" },
+    @{ Name = "Fairy-Stockfish"; Key = "fairy-stockfish"; Script = "engines\fairy-stockfish-server.py"; Port = 11352; Health = "/api/status" },
+    @{ Name = "Rapfi";           Key = "rapfi";           Script = "engines\rapfi-server.py";           Port = 11353; Health = "/api/status" }
 )
 
 if (-not $NoEngines) {

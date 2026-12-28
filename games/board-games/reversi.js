@@ -138,50 +138,75 @@ function handleCellClick(row, col) {
     }
 }
 
-function aiMove() {
+async function aiMove() {
     if (gameOver || currentPlayer !== 'white') return;
-    
+
     const moves = getValidMoves('white');
     if (moves.length === 0) {
-        // No moves available, skip turn
         currentPlayer = 'black';
         updateStatus();
         return;
     }
-    
-    // Simple AI: choose move that flips most pieces
+
     let bestMove = null;
-    let maxFlips = 0;
-    
-    for (let [row, col] of moves) {
-        // Simulate move to count flips
-        const testBoard = board.map(r => [...r]);
-        testBoard[row][col] = 'white';
-        let flips = 0;
-        
-        for (let [dr, dc] of DIRECTIONS) {
-            let r = row + dr;
-            let c = col + dc;
-            const directionPieces = [];
-            
-            while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && testBoard[r][c] === 'black') {
-                directionPieces.push([r, c]);
-                r += dr;
-                c += dc;
-            }
-            
-            if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && testBoard[r][c] === 'white') {
-                flips += directionPieces.length;
+    try {
+        const base = (window.apiConfig && window.apiConfig.edaxUrl) || 'http://127.0.0.1:11214';
+        let flat = '';
+        for (let r = 0; r < BOARD_SIZE; r++) {
+            for (let c = 0; c < BOARD_SIZE; c++) {
+                flat += board[r][c] === 'black' ? 'X' : board[r][c] === 'white' ? 'O' : '-';
             }
         }
-        
-        if (flips > maxFlips) {
-            maxFlips = flips;
-            bestMove = [row, col];
+        const resp = await fetch(`${base}/api/move`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ board: `${flat} O`, depth: 12 }),
+            signal: AbortSignal.timeout(8000)
+        });
+        if (resp.ok) {
+            const data = await resp.json();
+            if (data.success && data.move && data.move.length === 2 && data.move !== 'ps') {
+                const col = data.move.toLowerCase().charCodeAt(0) - 97;
+                const row = parseInt(data.move[1], 10) - 1;
+                if (moves.some(([mr, mc]) => mr === row && mc === col)) {
+                    bestMove = [row, col];
+                }
+            }
+        }
+    } catch (err) {
+        console.warn('Edax unavailable, falling back to local AI:', err.message);
+    }
+
+    if (!bestMove) {
+        let maxFlips = 0;
+        for (let [row, col] of moves) {
+            const testBoard = board.map(r => [...r]);
+            testBoard[row][col] = 'white';
+            let flips = 0;
+
+            for (let [dr, dc] of DIRECTIONS) {
+                let r = row + dr;
+                let c = col + dc;
+                const directionPieces = [];
+
+                while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && testBoard[r][c] === 'black') {
+                    directionPieces.push([r, c]);
+                    r += dr;
+                    c += dc;
+                }
+
+                if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && testBoard[r][c] === 'white') {
+                    flips += directionPieces.length;
+                }
+            }
+
+            if (flips > maxFlips) {
+                maxFlips = flips;
+                bestMove = [row, col];
+            }
         }
     }
 
-    // If no best move found, AI is disabled (no fallback)
     if (!bestMove) {
         console.log('AI: No valid move found, skipping AI turn');
         currentPlayer = 'black';

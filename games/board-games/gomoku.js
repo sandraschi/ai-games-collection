@@ -164,18 +164,39 @@ function highlightWinningLine(row, col) {
     }
 }
 
-// Minimax AI with Alpha-Beta Pruning
+// Rapfi NNUE Engine with Minimax Alpha-Beta fallback
 async function getAIMove() {
     if (aiThinking || !gameRunning) return;
-    
+
     aiThinking = true;
     document.getElementById('aiThinking').style.display = 'inline';
-    
+
     try {
-        // Use minimax to find best move
-        const depth = parseInt(document.getElementById('aiLevel').value);
-        const bestMove = await minimaxSearch(depth);
-        
+        let bestMove = null;
+        try {
+            const base = (window.apiConfig && window.apiConfig.rapfiUrl) || 'http://127.0.0.1:11353';
+            const numBoard = board.map(r => r.map(c => (c === 'black' ? 1 : c === 'white' ? 2 : 0)));
+            const resp = await fetch(`${base}/api/move`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ board_size: board.length, board: numBoard, ai_player: 2, timeout_ms: 800 }),
+                signal: AbortSignal.timeout(8000)
+            });
+            if (resp.ok) {
+                const data = await resp.json();
+                if (data.success && typeof data.row === 'number' && typeof data.col === 'number' && !board[data.row][data.col]) {
+                    bestMove = { row: data.row, col: data.col };
+                }
+            }
+        } catch (err) {
+            console.warn('Rapfi unavailable, falling back to local minimax:', err.message);
+        }
+
+        if (!bestMove) {
+            const depth = parseInt(document.getElementById('aiLevel').value);
+            bestMove = await minimaxSearch(depth);
+        }
+
         if (bestMove) {
             placeStone(bestMove.row, bestMove.col);
         }

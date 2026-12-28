@@ -542,75 +542,117 @@ function evaluateMove(fromRow, fromCol, toRow, toCol) {
     return score;
 }
 
-// AI turn
-function aiTurn() {
-    if (!gameState.gameActive || gameState.currentPlayer !== gameState.aiPlayer) return;
-    
-    updateStatus('AI is thinking...');
-    
-    // Find all AI pieces with valid moves
-    const allMoves = [];
+// Convert board state to standard Xiangqi FEN for Pikafish UCI
+function boardToXiangqiFEN() {
+    const fenMap = { R: 'R', H: 'N', E: 'B', A: 'A', G: 'K', C: 'C', P: 'P' };
+    const ranks = [];
     for (let row = 0; row < 10; row++) {
+        let rank = '';
+        let empty = 0;
         for (let col = 0; col < 9; col++) {
-            const piece = gameState.board[row][col];
-            if (piece && piece.player === gameState.aiPlayer) {
-                const moves = getAllValidMoves(row, col);
-                for (const move of moves) {
-                    const score = evaluateMove(row, col, move[0], move[1]);
-                    allMoves.push({
-                        fromRow: row,
-                        fromCol: col,
-                        toRow: move[0],
-                        toCol: move[1],
-                        score: score
-                    });
+            const p = gameState.board[row][col];
+            if (!p) {
+                empty++;
+            } else {
+                if (empty > 0) { rank += empty; empty = 0; }
+                const ch = fenMap[p.type] || 'P';
+                rank += p.player === 'red' ? ch : ch.toLowerCase();
+            }
+        }
+        if (empty > 0) rank += empty;
+        ranks.push(rank);
+    }
+    const side = gameState.currentPlayer === 'red' ? 'w' : 'b';
+    return `${ranks.join('/')} ${side} - - 0 1`;
+}
+
+// AI turn (Pikafish NNUE engine with local heuristic fallback)
+async function aiTurn() {
+    if (!gameState.gameActive || gameState.currentPlayer !== gameState.aiPlayer) return;
+
+    updateStatus('Pikafish AI is thinking...');
+
+    let bestMove = null;
+    try {
+        const base = (window.apiConfig && window.apiConfig.pikafishUrl) || 'http://127.0.0.1:11351';
+        const resp = await fetch(`${base}/api/move`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fen: boardToXiangqiFEN(), depth: 12, movetime: 800 }),
+            signal: AbortSignal.timeout(8000)
+        });
+        if (resp.ok) {
+            const data = await resp.json();
+            if (data.success && data.move && data.move.length >= 4) {
+                const m = data.move;
+                const fromCol = m.charCodeAt(0) - 97;
+                const fromRow = 9 - parseInt(m[1], 10);
+                const toCol = m.charCodeAt(2) - 97;
+                const toRow = 9 - parseInt(m[3], 10);
+                if (fromRow >= 0 && fromRow < 10 && fromCol >= 0 && fromCol < 9 &&
+                    toRow >= 0 && toRow < 10 && toCol >= 0 && toCol < 9 &&
+                    gameState.board[fromRow][fromCol]) {
+                    bestMove = { fromRow, fromCol, toRow, toCol };
                 }
             }
         }
+    } catch (err) {
+        console.warn('Pikafish unavailable, falling back to local AI:', err.message);
     }
-    
-    if (allMoves.length === 0) {
-        // No moves available - stalemate or checkmate
-        updateStatus('No moves available for AI!');
-        return;
-    }
-    
-    // Sort by score (best first)
-    allMoves.sort((a, b) => b.score - a.score);
-    
-    // Pick from top moves (add some randomness to top 3)
-    const topMoves = allMoves.slice(0, Math.min(3, allMoves.length));
-    const bestMove = topMoves[Math.floor(Math.random() * topMoves.length)];
-    
-    // Make the move
-    setTimeout(() => {
-        const { fromRow, fromCol, toRow, toCol } = bestMove;
-        const piece = gameState.board[fromRow][fromCol];
-        const capturedPiece = gameState.board[toRow][toCol];
-        
-        // Make move
-        gameState.board[toRow][toCol] = piece;
-        gameState.board[fromRow][fromCol] = null;
-        
-        // Check win (captured general)
-        if (capturedPiece && capturedPiece.type === 'G') {
-            endGame(gameState.aiPlayer);
+
+    if (!bestMove) {
+        const allMoves = [];
+        for (let row = 0; row < 10; row++) {
+            for (let col = 0; col < 9; col++) {
+                const piece = gameState.board[row][col];
+                if (piece && piece.player === gameState.aiPlayer) {
+                    const moves = getAllValidMoves(row, col);
+                    for (const move of moves) {
+                        const score = evaluateMove(row, col, move[0], move[1]);
+                        allMoves.push({
+                            fromRow: row,
+                            fromCol: col,
+                            toRow: move[0],
+                            toCol: move[1],
+                            score: score
+                        });
+                    }
+                }
+            }
+        }
+
+        if (allMoves.length === 0) {
+            updateStatus('No moves available for AI!');
             return;
         }
-        
-        // Check if player is in check
-        const player = gameState.currentPlayer === 'red' ? 'black' : 'red';
-        gameState.inCheck[player] = isInCheck(player);
-        
-        gameState.currentPlayer = player;
-        
-        let statusMsg = "Your turn!";
-        if (gameState.inCheck[player]) {
-            statusMsg += ' CHECK!';
-        }
-        updateStatus(statusMsg);
-        renderBoard();
-    }, 300);
+
+        allMoves.sort((a, b) => b.score - a.score);
+        const topMoves = allMoves.slice(0, Math.min(3, allMoves.length));
+        bestMove = topMoves[Math.floor(Math.random() * topMoves.length)];
+    }
+
+    const { fromRow, fromCol, toRow, toCol } = bestMove;
+    const piece = gameState.board[fromRow][fromCol];
+    const capturedPiece = gameState.board[toRow][toCol];
+
+    gameState.board[toRow][toCol] = piece;
+    gameState.board[fromRow][fromCol] = null;
+
+    if (capturedPiece && capturedPiece.type === 'G') {
+        endGame(gameState.aiPlayer);
+        return;
+    }
+
+    const player = gameState.currentPlayer === 'red' ? 'black' : 'red';
+    gameState.inCheck[player] = isInCheck(player);
+    gameState.currentPlayer = player;
+
+    let statusMsg = "Your turn!";
+    if (gameState.inCheck[player]) {
+        statusMsg += ' CHECK!';
+    }
+    updateStatus(statusMsg);
+    renderBoard();
 }
 
 // New game
