@@ -89,3 +89,10 @@ mcpb/src/
 __pycache__/
 *.bak
 *.bak.*
+
+# Downloaded engine models & OpenCL tuning cache
+katago/*.bin.gz
+katago/*.txt.gz
+katago/KataGoData/
+yaneuraou/YaneuraOu_*.exe
+yaneuraou/eval/

@@ -85,11 +85,14 @@ class YaneuraOuEngine:
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            cwd=str(Path(self.exe_path).resolve().parent),
         )
 
         # Initialize USI (Universal Shogi Interface)
         await self.send_command("usi")
         await self.wait_for("usiok")
+        await self.send_command("isready")
+        await self.wait_for("readyok")
         print("[OK] Real YaneuraOu engine initialized!")
 
     async def send_command(self, command):
@@ -251,26 +254,29 @@ async def start_background_tasks(app):
 
     try:
         # Find YaneuraOu executable (env var overrides auto-detect)
+        repo_root = Path(__file__).resolve().parent.parent
         env_path = os.environ.get("YANEURAOU_PATH")
-        if env_path:
+        yaneuraou_exe = None
+        if env_path and Path(env_path).is_file():
             yaneuraou_exe = env_path
             print(f"[OK] Found YaneuraOu (from env): {yaneuraou_exe}")
         else:
+            if env_path:
+                print(
+                    f"[WARN] YANEURAOU_PATH does not exist ({env_path}); falling back to repo binary",
+                    file=sys.stderr,
+                )
             yaneuraou_paths = [
-                Path("../yaneuraou/YaneuraOu-Deep-ORT-CPU.exe"),
-                Path("../yaneuraou/YaneuraOu.exe"),
-                Path("../yaneuraou/YaneuraOu-by-gcc.exe"),
-                Path("yaneuraou/YaneuraOu-Deep-ORT-CPU.exe"),
-                Path("yaneuraou/YaneuraOu.exe"),
-                Path("yaneuraou/YaneuraOu-by-gcc.exe"),
-                Path("../yaneuraou/YaneuraOu"),
-                Path("yaneuraou/YaneuraOu"),
+                repo_root / "yaneuraou" / "YaneuraOu_NNUE_halfkp_256x2_32_32-V900Git_AVX2.exe",
+                repo_root / "yaneuraou" / "YaneuraOu-Deep-ORT-CPU.exe",
+                repo_root / "yaneuraou" / "YaneuraOu.exe",
+                repo_root / "yaneuraou" / "YaneuraOu-by-gcc.exe",
+                repo_root / "yaneuraou" / "YaneuraOu",
             ]
 
-            yaneuraou_exe = None
             for path in yaneuraou_paths:
-                if path.exists():
-                    yaneuraou_exe = str(path.absolute())
+                if path.is_file():
+                    yaneuraou_exe = str(path.resolve())
                     break
 
         if not yaneuraou_exe:

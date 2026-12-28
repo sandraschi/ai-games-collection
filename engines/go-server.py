@@ -18,8 +18,10 @@ from engine_input import single_line, whole_number
 
 
 class KataGoEngine:
-    def __init__(self, exe_path):
+    def __init__(self, exe_path, model_path=None, config_path=None):
         self.exe_path = exe_path
+        self.model_path = model_path
+        self.config_path = config_path
         self.process = None
 
     def is_running(self):
@@ -28,17 +30,31 @@ class KataGoEngine:
 
     async def start(self):
         """Start KataGo process"""
+        args = [self.exe_path, "gtp"]
+        if self.model_path:
+            args.extend(["-model", self.model_path])
+        if self.config_path:
+            args.extend(["-config", self.config_path])
         self.process = await asyncio.create_subprocess_exec(
-            self.exe_path,
-            "gtp",  # GTP mode
+            *args,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            cwd=str(Path(self.exe_path).resolve().parent),
         )
 
         # Initialize GTP
         await self.send_command("name")
         response = await self.wait_for_response()
+        if not response or not self.is_running():
+            err = ""
+            if self.process and self.process.stderr:
+                try:
+                    err_bytes = await asyncio.wait_for(self.process.stderr.read(2048), timeout=1.0)
+                    err = err_bytes.decode(errors="replace").strip()
+                except Exception:
+                    pass
+            raise RuntimeError(f"KataGo failed to initialize GTP: {err or 'process exited'}")
         print(f"[OK] KataGo engine initialized: {response}")
 
     async def send_command(self, command):
@@ -179,25 +195,29 @@ async def start_background_tasks(app):
     global engine
 
     try:
-        # Find KataGo executable (env var overrides auto-detect)
+        # Find KataGo executable, model, and config (env vars override auto-detect if valid)
+        repo_root = Path(__file__).resolve().parent.parent
+        katago_dir = repo_root / "katago"
         env_path = os.environ.get("KATAGO_PATH")
-        if env_path:
+        katago_exe = None
+        if env_path and Path(env_path).is_file():
             katago_exe = env_path
             print(f"[OK] Found KataGo (from env): {katago_exe}")
         else:
+            if env_path:
+                print(
+                    f"[WARN] KATAGO_PATH does not exist ({env_path}); falling back to repo binary",
+                    file=sys.stderr,
+                )
             katago_paths = [
-                Path("../katago/katago.exe"),
-                Path("../katago/KataGo.exe"),
-                Path("katago/katago.exe"),
-                Path("katago/KataGo.exe"),
-                Path("../katago/katago"),
-                Path("katago/katago"),
+                katago_dir / "katago.exe",
+                katago_dir / "KataGo.exe",
+                katago_dir / "katago",
             ]
 
-            katago_exe = None
             for path in katago_paths:
-                if path.exists():
-                    katago_exe = str(path.absolute())
+                if path.is_file():
+                    katago_exe = str(path.resolve())
                     break
 
         if not katago_exe:
@@ -211,9 +231,36 @@ async def start_background_tasks(app):
             )
             return
 
-        print(f"[OK] Found KataGo: {katago_exe}")
+        # Find KataGo neural network model (.bin.gz or .txt.gz)
+        env_model = os.environ.get("KATAGO_MODEL")
+        model_path = None
+        if env_model and Path(env_model).is_file():
+            model_path = env_model
+        else:
+            for pattern in ("*.bin.gz", "*.txt.gz"):
+                matches = sorted(katago_dir.glob(pattern))
+                if matches:
+                    model_path = str(matches[0].resolve())
+                    break
 
-        engine = KataGoEngine(katago_exe)
+        # Find KataGo GTP config
+        env_cfg = os.environ.get("KATAGO_CONFIG")
+        config_path = None
+        if env_cfg and Path(env_cfg).is_file():
+            config_path = env_cfg
+        elif (katago_dir / "default_gtp.cfg").is_file():
+            config_path = str((katago_dir / "default_gtp.cfg").resolve())
+
+        if not model_path:
+            print(
+                f"[ERROR] No KataGo model (*.bin.gz / *.txt.gz) found in {katago_dir}",
+                file=sys.stderr,
+            )
+            return
+
+        print(f"[OK] Found KataGo: {katago_exe} (model={Path(model_path).name})")
+
+        engine = KataGoEngine(katago_exe, model_path=model_path, config_path=config_path)
         await engine.start()
         print("[START] KataGo backend ready!")
     except Exception as e:
