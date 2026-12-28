@@ -1,36 +1,24 @@
-# AI Games Collection — General Improvements
+# AI Games Collection - Actionable Backlog
 
-## Fixes
+**Last updated:** 2026-12-28
 
-- [ ] **Chess AI stops after ~6 moves** — Stockfish connection drops. Check API timeout in `js/api-config.js` and `engines/stockfish-server.py`.
-- [ ] **OpenSpiel server crashes on param type errors** — Added type conversion by game spec, but some games still fail. Test all 107 games systematically.
-- [ ] **Mahjong 3D tile symbols** — Emoji don't render well on Three.js CanvasTexture. Replace with simple colored shapes or SVG symbols.
-- [ ] **Hex AI error handling** — When MoHex server is down, the page silently fails. Add connection timeout and retry UI.
+## Fixes and Stability
 
-## Game Improvements
+- [ ] **OpenSpiel game sweep** - Systematically test all 107+ OpenSpiel games; flag broken/non-terminal games (`quoridor`, `stones_and_gems`) in the UI and add short descriptions to `/api/game/{name}/info`.
+- [ ] **Hex AI error handling** - When MoHex server (11210) is down, surface a clear connection timeout and retry UI instead of failing silently.
+- [ ] **Mahjong 3D tile symbols** - Replace emoji CanvasTextures with SVG/colored shapes (and optionally a single texture atlas instead of 144 textures).
+- [ ] **Consistent error UI** - Replace remaining `alert()` calls with a shared toast/modal component.
 
-- [ ] **Upgrade Othello/Reversi** — Replace local greedy AI with Edax engine (`engines/edax-server.py`). The page already exists at `games/board-games/reversi.html`.
-- [ ] **Backgammon UI** — Create a proper board UI for `engines/gnubg-server.py`. Complex but the API is well-defined.
-- [ ] **Hex difficulty levels** — Add board size selector (7×7, 9×9, 11×9) and AI strength control.
-- [ ] **Jigsaw image selector** — Allow users to upload their own image or pick from presets.
-- [ ] **Risk AI player** — Add simple AI opponent for Risk (territory assignment + basic attack logic).
+## Engine Integrations
 
-## Infrastructure
+- [ ] **Upgrade Othello/Reversi** - Wire `games/board-games/reversi.html` to `engines/edax-server.py` (port 11214) instead of local greedy AI.
+- [ ] **Backgammon UI** - Build a board UI backed by `engines/gnubg-server.py` (port 11215).
+- [ ] **Hex difficulty levels** - Add board size selector (7x7, 9x9, 11x11) and AI strength control.
+- [ ] **Universal Game Replay (Phase 3-5)** - Wire remaining 15/17 2-player games, add per-move engine analysis and game library export.
 
-- [ ] **Engine binary downloads** — Add a script to download pre-compiled engine binaries (Stockfish, Edax, MoHex) instead of relying on Docker.
-- [ ] **Tauri build pipeline** — See `tauri-install.md`.
-- [ ] **Remove Docker from start.ps1** — `start.ps1` launches engines natively. Docker compose and Dockerfiles can be archived.
-- [ ] **Consistent error modals** — Some games use `alert()`, others show DOM modals. Unify with a shared toast/error component.
-- [ ] **Unused file cleanup** — `docs/` has 50+ stale docs from 2025. `games/multiplayer/` has orphaned files. Scan and archive.
+## Parked / Needs Decision
 
-## OpenSpiel
-
-- [ ] **Add game descriptions** — The `/api/game/{name}/info` endpoint has no description field. Add a curated short description for each game.
-- [ ] **Fix known-broken games** — `quoridor` has known issues. `stones_and_gems` has no terminal rewards. Flag them in the UI.
-- [ ] **Game save/load** — Allow saving serialized game state to localStorage and resuming later.
-
-## Performance
-
-- [ ] **Mahjong 3D texture atlas** — Create a single spritesheet instead of one CanvasTexture per tile (144 textures is wasteful).
-- [ ] **OpenSpiel response caching** — Cache MCTS results for identical game states to avoid redundant simulations.
-- [ ] **Prefetch engine binaries** — Download engine binaries in background on first visit.
+- [ ] **Firebase Multiplayer** - Parked since 2026-08-02: refresh `ai-games-collection-mcp/firebase-service-account.json` (currently `invalid_grant`) or formally disable Firebase lobby UI. See `docs/MULTIPLAYER_STATUS.md`.
+- [ ] **Uncommitted VRM/Bevy prototype** - Decide whether to keep or move `avatar-native/`, `games/avatar-viewer.html`, and `docs/3D_STACK.md` (currently untracked).
+- [ ] **Docs cleanup** - Archive stale 2025 docs under `docs/` and verify `games/multiplayer/` for orphaned files.
+- [ ] **Tauri/NSIS pipeline** - Audit against `mcp-central-docs/standards/TAURI_PRODUCTION_PITFALLS.md` before next desktop release.
