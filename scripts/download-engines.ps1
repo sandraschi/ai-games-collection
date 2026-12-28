@@ -40,10 +40,26 @@ Require-Binary "KataGo 1.16.5" "katago/katago.exe" `
     "https://github.com/lightvector/KataGo/releases/download/v1.16.5/katago-v1.16.5-eigenavx2-windows-x64.zip" `
     "Extract katago.exe from the zip to katago/"
 
-# YaneuraOu 9.40 (Shogi)
-Require-Binary "YaneuraOu ORT-CPU" "yaneuraou/YaneuraOu-Deep-ORT-CPU.exe" `
-    "https://github.com/yaneurao/YaneuraOu/releases/download/v9.40/YaneuraOu-Deep-ORT-CPU.zip" `
-    "Extract exe and onnxruntime.dll to yaneuraou/"
+# YaneuraOu 9.40 (Shogi) - release asset is a .7z with exe + onnxruntime DLLs (no .zip exists)
+$yaneDir = Join-Path $RepoRoot "yaneuraou"
+if ((Test-Path "$yaneDir\YaneuraOu-Deep-ORT-CPU.exe") -and (-not $Force)) {
+    Write-Host "  YaneuraOu ORT-CPU : present" -ForegroundColor Green
+} else {
+    Write-Host "  YaneuraOu ORT-CPU : downloading..." -ForegroundColor Yellow
+    $yaneUrl = "https://github.com/yaneurao/YaneuraOu/releases/download/v9.40/YaneuraOu-Deep-ORT-CPU_V940.7z"
+    $yane7z = Join-Path $env:TEMP "yaneuraou_v940.7z"
+    try {
+        New-Item -ItemType Directory -Force -Path $yaneDir | Out-Null
+        Invoke-WebRequest -Uri $yaneUrl -OutFile $yane7z -UseBasicParsing
+        $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
+        if (-not $sevenZip) { throw "7z not found on PATH; install 7-Zip and re-run" }
+        & $sevenZip x $yane7z "-o$yaneDir" -y | Out-Null
+        Write-Host "    Extracted to: $yaneDir" -ForegroundColor Green
+    } catch {
+        Write-Host "    FAILED: $_" -ForegroundColor Red
+        Write-Host "    Download manually from: $yaneUrl" -ForegroundColor Yellow
+    }
+}
 
 # Edax 4.6 (Othello)
 $edaxDir = "engines/data"
