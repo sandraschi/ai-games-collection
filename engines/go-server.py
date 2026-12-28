@@ -64,23 +64,29 @@ class KataGoEngine:
             await self.process.stdin.drain()
 
     async def wait_for_response(self):
-        """Wait for GTP response"""
+        """Wait for a complete GTP response (terminated by a blank line)."""
         response_lines = []
+        started = False
         while True:
             line = await self.process.stdout.readline()
             if not line:
                 break
-            decoded = line.decode().strip()
-            if decoded.startswith("="):
-                # Success response
-                return decoded[2:].strip()
-            if decoded.startswith("?"):
-                # Error response
-                return decoded
-            if decoded == "":
-                # End of response
-                break
-            response_lines.append(decoded)
+            decoded = line.decode(errors="replace").strip()
+            if not started:
+                if decoded == "":
+                    continue
+                if decoded.startswith("="):
+                    started = True
+                    first = decoded[1:].strip()
+                    if first:
+                        response_lines.append(first)
+                elif decoded.startswith("?"):
+                    started = True
+                    response_lines.append(decoded)
+            else:
+                if decoded == "":
+                    break
+                response_lines.append(decoded)
         return " ".join(response_lines)
 
     async def get_best_move(self, board_size=19, moves=[], komi=7.5):
