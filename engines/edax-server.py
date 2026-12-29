@@ -123,15 +123,15 @@ async def handle_move(request):
     """Handle Othello move requests with real Edax engine"""
     try:
         data = await request.json()
-        board = data.get("board", "")
-        depth = data.get("depth", 21)
+        board = str(data.get("board", "")).strip()
+        depth = data.get("depth", 12)
 
-        if not board or len(board) != 64:
+        if len(board) not in (64, 66):
             return web.json_response(
-                {"success": False, "error": "Invalid board: must be 64-char string"},
+                {"success": False, "error": "Invalid board: must be 64-char string (or '<64> X/O')"},
                 status=400,
             )
-        board = single_line(board, 64)
+        board = single_line(board, 66)
         depth = whole_number(depth, 1, 30)
 
         move = edax_engine.get_best_move(board, depth)
