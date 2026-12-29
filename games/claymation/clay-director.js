@@ -82,7 +82,7 @@ const hero = critter({
     tail: 'brush',
     colors: { coat: '#d96b38', belly: '#f4e8d4', points: '#3b2b23', nose: '#1f1a18' },
     seed: 7,
-    detail: 0.09,
+    detail: 56,
 });
 hero.group.scale.setScalar(1.35);
 scene.add(hero.group);

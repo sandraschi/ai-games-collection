@@ -62,7 +62,7 @@ function buildFighter(cfg, isAI) {
         tail: cfg.tail,
         colors: { coat: cfg.coat, belly: '#f4ead8', points: '#2c221e', nose: '#1a1614' },
         seed: isAI ? 42 : 11,
-        detail: 0.1,
+        detail: 56,
     });
     c.group.scale.setScalar(cfg.scale);
     scene.add(c.group);
