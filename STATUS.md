@@ -1,7 +1,7 @@
 # Games Collection - Status
 
-**Last updated:** 2026-12-28
-**Version:** 2.6.0
+**Last updated:** 2026-12-29
+**Version:** 2.7.0
 **Branch:** `master` (single trunk)
 
 ---
@@ -24,7 +24,8 @@ Original 3D/2D authored games and verified game-dev pipelines live in `gamecraft
 | Static checks | Passing | `ruff check` and `web_sota` `tsc --noEmit` exit 0 |
 | Unit tests | Passing (30/30) | `test_engine_input.py` and `test_orchestration_sampling.py` |
 | Gateway tests | Live-server only | `tests/test_gateway.py` requires gateway running on port 10987 |
-| AI Engines | 7 wrappers | Stockfish, KataGo, YaneuraOu, OpenSpiel native/Docker; Edax, GNU Bg, MoHex Docker-first |
+| AI Engines | 8 native + 2 Docker | Stockfish, YaneuraOu, KataGo, Edax, OpenSpiel, Pikafish, Fairy-Stockfish, Rapfi all native via `start.bat`; GNU Bg & MoHex Docker |
+| New Games (2026-12-29) | 16 shipped | 12 board/arcade/puzzle/strategy games + 4 Claymation stop-motion games (`games/claymation/`) |
 | MCP Server | FastMCP 3.2 | Streamable HTTP at `/mcp/`, orchestration sampling fixed (BUG-118) |
 | Webapp (Vite) | React 19 + Vite 7 | Dashboard + PWA on port 10986 |
 | Desktop | Tauri 2.0 + NSIS | `native/` wrapper + `run_server.py` PyInstaller entry point |
@@ -38,12 +39,15 @@ Original 3D/2D authored games and verified game-dev pipelines live in `gamecraft
 | Engine | Game | Port | Transport |
 |--------|------|------|-----------|
 | Stockfish 16 | Chess | 11211 | Native + Docker |
-| YaneuraOu 9.40 | Shogi | 11212 | Native + Docker |
-| KataGo 1.16.5 | Go | 11213 | Native + Docker |
-| Edax 4.6 | Othello/Reversi | 11214 | Native data + Docker |
+| YaneuraOu V9.00 NNUE + Suisho5 | Shogi | 11212 | Native + Docker |
+| KataGo 1.15.3 (RTX 4090 OpenCL) | Go | 11213 | Native + Docker |
+| Edax 4.6 | Othello/Reversi | 11214 | Native + Docker |
 | GNU Backgammon 1.08 | Backgammon | 11215 | Docker (Linux binary) |
-| OpenSpiel 1.6.15 | 119 games | 11216 | Native (`pip`) + Docker |
+| OpenSpiel 1.6.15 | 107+ games | 11216 | Native (`pip`) + Docker |
 | MoHex (Fuego+Benzene) | Hex | 11210 | Docker (source build) |
+| Pikafish 2026-09-06 NNUE | Xiangqi | 11351 | Native |
+| Fairy-Stockfish 14 LB | 50+ Chess/Shogi variants | 11352 | Native |
+| Rapfi 250615 NNUE | Gomoku / Renju | 11353 | Native |
 
 ---
 
