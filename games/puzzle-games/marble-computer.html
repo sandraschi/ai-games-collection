@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marble Logic Computer - Mechanical Binary Pegboard</title>
+    <style>
+        :root {
+            --bg: #171412;
+            --panel: #231e19;
+            --gold: #efb952;
+            --ink: #f6f1e8;
+            --muted: #b8aa98;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #2c241c 0%, var(--bg) 76%);
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px 14px 28px;
+        }
+        .topbar {
+            width: 100%;
+            max-width: 980px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .topbar a {
+            color: var(--gold);
+            text-decoration: none;
+            font-weight: 600;
+            padding: 6px 12px;
+            border: 1px solid rgba(239, 185, 82, 0.35);
+            border-radius: 8px;
+        }
+        .topbar h1 { margin: 0; font-size: 1.5rem; letter-spacing: 0.05em; }
+        .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+        button, select {
+            background: var(--panel);
+            color: var(--ink);
+            border: 1px solid rgba(239, 185, 82, 0.35);
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        button:hover { border-color: var(--gold); background: #312921; }
+        button.active { background: #3d301d; border-color: var(--gold); color: var(--gold); font-weight: 700; }
+        .hud {
+            width: 100%;
+            max-width: 980px;
+            background: var(--panel);
+            border: 1px solid rgba(239, 185, 82, 0.25);
+            border-radius: 10px;
+            padding: 10px 16px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .layout {
+            width: 100%;
+            max-width: 980px;
+            display: grid;
+            grid-template-columns: auto 270px;
+            gap: 20px;
+            align-items: start;
+        }
+        @media (max-width: 820px) {
+            .layout { grid-template-columns: 1fr; justify-items: center; }
+        }
+        canvas {
+            display: block;
+            border-radius: 12px;
+            border: 5px solid #4e3b28;
+            box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+            cursor: pointer;
+        }
+        .panel {
+            background: var(--panel);
+            border: 1px solid rgba(239, 185, 82, 0.25);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .panel h3 {
+            margin: 0;
+            font-size: 0.86rem;
+            color: var(--gold);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .output-box {
+            background: #14110e;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-family: Consolas, monospace;
+            font-size: 0.86rem;
+        }
+        .rules { font-size: 0.8rem; line-height: 1.48; color: var(--muted); }
+        .rules strong { color: var(--ink); }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="../../index.html">&larr; Back to Collection</a>
+        <h1>Marble Logic Computer</h1>
+        <div class="controls">
+            <select id="challengeSelect"></select>
+            <button id="runBtn" style="background:#26543a;border-color:#4fd88a;">Release Marbles</button>
+            <button id="clearBtn">Clear Pegs</button>
+        </div>
+    </div>
+
+    <div class="hud">
+        <div id="statusText" style="font-weight:600;">Place ramps and flip-flop Bit switches on the pegboard, then release marbles!</div>
+        <div id="goalBadge" style="color:var(--gold);font-weight:700;">Target Output</div>
+    </div>
+
+    <div class="layout">
+        <canvas id="pegCanvas" width="540" height="540"></canvas>
+        <div class="panel">
+            <h3>Mechanical Parts</h3>
+            <div class="tool-grid">
+                <button id="toolR" class="active">Ramp Right (\)</button>
+                <button id="toolL">Ramp Left (/)</button>
+                <button id="toolBit">Flip-Flop Bit</button>
+                <button id="toolCross">Crossover (X)</button>
+                <button id="toolErase" style="grid-column:span 2;">Erase Peg</button>
+            </div>
+            <h3>Output Tray</h3>
+            <div class="output-box">
+                <div>Goal: <span id="goalSeq" style="color:#4fd88a;"></span></div>
+                <div>Got:  <span id="gotSeq" style="color:#efb952;">(waiting)</span></div>
+            </div>
+            <h3>How It Works</h3>
+            <div class="rules">
+                - Marbles drop from the top hopper (<strong>B</strong>=Blue on left, <strong>R</strong>=Red on right).<br>
+                - <strong>Ramp (\ or /):</strong> Sends a marble down-right or down-left.<br>
+                - <strong>Flip-Flop Bit (0/1):</strong> Sends marble right (0) or left (1), then <em>flips its state</em> for the next marble!<br>
+                - Bottom triggers: landing in the <strong>Left</strong> chute releases the next Blue marble; landing in the <strong>Right</strong> chute releases the next Red marble!
+            </div>
+        </div>
+    </div>
+
+    <script src="marble-computer.js"></script>
+</body>
+</html>

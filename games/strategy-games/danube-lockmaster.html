@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Danube Lockmaster - Wachau River Dispatch</title>
+    <style>
+        :root {
+            --bg: #0f1b24;
+            --panel: #172733;
+            --water-high: #2b7ab8;
+            --water-low: #184a75;
+            --gold: #f0c05a;
+            --ink: #eef4f8;
+            --muted: #9eb4c4;
+            --danger: #e0524c;
+            --ok: #38c47a;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #1b3142 0%, var(--bg) 78%);
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px 14px 28px;
+        }
+        .topbar {
+            width: 100%;
+            max-width: 1020px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .topbar a {
+            color: var(--gold);
+            text-decoration: none;
+            font-weight: 600;
+            padding: 6px 12px;
+            border: 1px solid rgba(240, 192, 90, 0.35);
+            border-radius: 8px;
+        }
+        .topbar h1 { margin: 0; font-size: 1.5rem; letter-spacing: 0.05em; }
+        button {
+            background: var(--panel);
+            color: var(--ink);
+            border: 1px solid rgba(240, 192, 90, 0.35);
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        button:hover { border-color: var(--gold); background: #213747; }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+        .hud {
+            width: 100%;
+            max-width: 1020px;
+            background: var(--panel);
+            border: 1px solid rgba(240, 192, 90, 0.25);
+            border-radius: 10px;
+            padding: 10px 16px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        canvas {
+            display: block;
+            max-width: 100%;
+            border-radius: 12px;
+            border: 2px solid rgba(240, 192, 90, 0.28);
+            box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+            margin-bottom: 14px;
+        }
+        .desk {
+            width: 100%;
+            max-width: 1020px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+        @media (max-width: 720px) { .desk { grid-template-columns: 1fr; } }
+        .chamber-ctrl {
+            background: var(--panel);
+            border: 1px solid rgba(240, 192, 90, 0.25);
+            border-radius: 12px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .chamber-ctrl h3 {
+            margin: 0;
+            font-size: 0.9rem;
+            color: var(--gold);
+            display: flex;
+            justify-content: space-between;
+        }
+        .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn-row button { flex: 1; min-width: 90px; }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="../../index.html">&larr; Back to Collection</a>
+        <h1>Danube Lockmaster <span style="font-size:0.88rem;color:var(--muted);font-weight:400;">Wachau Twin Locks</span></h1>
+        <div>
+            <button id="pauseBtn">Pause</button>
+            <button id="resetBtn">New Shift</button>
+        </div>
+    </div>
+
+    <div class="hud">
+        <div id="statusText" style="font-weight:600;">Equalize water level before opening a gate! Transit 12 vessels before schedules expire.</div>
+        <div id="scoreText" style="color:var(--gold);font-weight:700;">Transited: 0 / 12 | Missed: 0 / 3 | Shift Time: 0s</div>
+    </div>
+
+    <canvas id="riverCanvas" width="980" height="360"></canvas>
+
+    <div class="desk">
+        <div class="chamber-ctrl">
+            <h3><span>North Lock Chamber</span><span id="c0Meta">Level: 0% (Low)</span></h3>
+            <div class="btn-row">
+                <button id="c0UpperGate">Upper Gate (West)</button>
+                <button id="c0Valve">Fill Chamber</button>
+                <button id="c0LowerGate">Lower Gate (East)</button>
+            </div>
+        </div>
+        <div class="chamber-ctrl">
+            <h3><span>South Lock Chamber</span><span id="c1Meta">Level: 100% (High)</span></h3>
+            <div class="btn-row">
+                <button id="c1UpperGate">Upper Gate (West)</button>
+                <button id="c1Valve">Drain Chamber</button>
+                <button id="c1LowerGate">Lower Gate (East)</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="danube-lockmaster.js"></script>
+</body>
+</html>

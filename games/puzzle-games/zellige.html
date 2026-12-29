@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zellige Tile Weaver - Moorish Courtyard Puzzle</title>
+    <style>
+        :root {
+            --bg: #161412;
+            --panel: #211d18;
+            --gold: #eab95c;
+            --ink: #f7f1e6;
+            --muted: #b5a795;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #2c241b 0%, var(--bg) 76%);
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px 14px 28px;
+        }
+        .topbar {
+            width: 100%;
+            max-width: 980px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .topbar a {
+            color: var(--gold);
+            text-decoration: none;
+            font-weight: 600;
+            padding: 6px 12px;
+            border: 1px solid rgba(234, 185, 92, 0.35);
+            border-radius: 8px;
+        }
+        .topbar h1 { margin: 0; font-size: 1.5rem; letter-spacing: 0.05em; }
+        .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+        button {
+            background: var(--panel);
+            color: var(--ink);
+            border: 1px solid rgba(234, 185, 92, 0.35);
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        button:hover { border-color: var(--gold); background: #2f2820; }
+        .hud {
+            width: 100%;
+            max-width: 980px;
+            background: var(--panel);
+            border: 1px solid rgba(234, 185, 92, 0.25);
+            border-radius: 10px;
+            padding: 10px 16px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .layout {
+            width: 100%;
+            max-width: 980px;
+            display: grid;
+            grid-template-columns: auto 250px;
+            gap: 20px;
+            align-items: start;
+        }
+        @media (max-width: 820px) {
+            .layout { grid-template-columns: 1fr; justify-items: center; }
+        }
+        canvas {
+            display: block;
+            border-radius: 12px;
+            border: 4px solid #4d3926;
+            box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+            cursor: pointer;
+        }
+        .panel {
+            background: var(--panel);
+            border: 1px solid rgba(234, 185, 92, 0.25);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            align-items: center;
+        }
+        .panel h3 {
+            margin: 0;
+            font-size: 0.86rem;
+            color: var(--gold);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            align-self: flex-start;
+        }
+        .rules { font-size: 0.81rem; line-height: 1.5; color: var(--muted); }
+        .rules strong { color: var(--ink); }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="../../index.html">&larr; Back to Collection</a>
+        <h1>Zellige Tile Weaver</h1>
+        <div class="controls">
+            <button id="rotateBtn">Rotate (R / Right-Click)</button>
+            <button id="skipBtn">Discard Tile (-5)</button>
+            <button id="newGameBtn">New Courtyard</button>
+        </div>
+    </div>
+
+    <div class="hud">
+        <div id="statusText" style="font-weight:600;">Place glazed tiles on highlighted courtyard squares so adjacent patterns match!</div>
+        <div id="scoreText" style="color:var(--gold);font-weight:700;">Score: 0 | Tiles Left: 35</div>
+    </div>
+
+    <div class="layout">
+        <canvas id="boardCanvas" width="540" height="540"></canvas>
+        <div class="panel">
+            <h3>Next Ceramic Tile</h3>
+            <canvas id="previewCanvas" width="120" height="120" style="border:2px solid rgba(234,185,92,0.4);border-radius:10px;"></canvas>
+            <h3>Scoring</h3>
+            <div class="rules">
+                - <strong>Edges:</strong> <span style="color:#3ba8e8">Water</span>, <span style="color:#2ec27e">Emerald Vine</span>, <span style="color:#e58b3b">Terracotta</span>, and <span style="color:#f0c966">Gold Star</span>.<br>
+                - Every matching edge scores <strong>+10 pts</strong>; matching 2, 3, or 4 edges at once gives a <strong>2x / 3x / 5x symmetry bonus</strong>!<br>
+                - Press <strong>R</strong> or right-click to rotate your tile 90 degrees.
+            </div>
+        </div>
+    </div>
+
+    <script src="zellige.js"></script>
+</body>
+</html>
