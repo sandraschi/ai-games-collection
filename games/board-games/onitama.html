@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Onitama - 5x5 Martial Arts Dojo Duel</title>
+    <style>
+        :root {
+            --bg: #17120e;
+            --panel: #221a14;
+            --wood-a: #d8b589;
+            --wood-b: #c79f70;
+            --shrine-red: rgba(185, 45, 40, 0.28);
+            --shrine-blue: rgba(42, 96, 168, 0.28);
+            --red: #c83e37;
+            --red-dark: #7d1f1b;
+            --blue: #3474c4;
+            --blue-dark: #1d4478;
+            --gold: #e8b85c;
+            --ink: #f4ece1;
+            --muted: #b6a694;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #2c2017 0%, var(--bg) 72%);
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 18px 14px 32px;
+        }
+        .topbar {
+            width: 100%;
+            max-width: 980px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+        .topbar a {
+            color: var(--gold);
+            text-decoration: none;
+            font-weight: 600;
+            padding: 6px 12px;
+            border: 1px solid rgba(232, 184, 92, 0.35);
+            border-radius: 8px;
+        }
+        .topbar h1 {
+            margin: 0;
+            font-size: 1.55rem;
+            letter-spacing: 0.04em;
+        }
+        .controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        button, select {
+            background: var(--panel);
+            color: var(--ink);
+            border: 1px solid rgba(232, 184, 92, 0.35);
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+        button:hover { border-color: var(--gold); background: #2e231a; }
+        .status-bar {
+            width: 100%;
+            max-width: 980px;
+            background: var(--panel);
+            border: 1px solid rgba(232, 184, 92, 0.25);
+            border-radius: 10px;
+            padding: 10px 16px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .status-text { font-weight: 600; font-size: 1rem; }
+        .arena {
+            width: 100%;
+            max-width: 980px;
+            display: grid;
+            grid-template-columns: 1fr auto 220px;
+            gap: 20px;
+            align-items: center;
+        }
+        @media (max-width: 860px) {
+            .arena { grid-template-columns: 1fr; justify-items: center; }
+        }
+        .board-column {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+        .hand {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .card {
+            width: 148px;
+            background: #271d16;
+            border: 2px solid rgba(232, 184, 92, 0.28);
+            border-radius: 12px;
+            padding: 8px 10px 10px;
+            cursor: pointer;
+            transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+            user-select: none;
+        }
+        .card:hover { transform: translateY(-2px); border-color: var(--gold); }
+        .card.selected {
+            border-color: var(--gold);
+            box-shadow: 0 0 0 3px rgba(232, 184, 92, 0.35);
+            transform: translateY(-3px);
+        }
+        .card.disabled { opacity: 0.72; cursor: default; transform: none; }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 2px;
+            width: 100%;
+            aspect-ratio: 1;
+            background: #1a120d;
+            padding: 4px;
+            border-radius: 6px;
+        }
+        .cg-cell {
+            border-radius: 3px;
+            background: #33271e;
+        }
+        .cg-cell.origin { background: var(--gold); }
+        .cg-cell.move-red { background: var(--red); }
+        .cg-cell.move-blue { background: var(--blue); }
+        .cg-cell.move-neutral { background: #a88f74; }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(5, 76px);
+            grid-template-rows: repeat(5, 76px);
+            border: 6px solid #4d3523;
+            border-radius: 10px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+            overflow: hidden;
+        }
+        @media (max-width: 480px) {
+            .board { grid-template-columns: repeat(5, 58px); grid-template-rows: repeat(5, 58px); }
+        }
+        .cell {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+        }
+        .cell.light { background: var(--wood-a); }
+        .cell.dark { background: var(--wood-b); }
+        .cell.shrine-blue::before, .cell.shrine-red::before {
+            content: "";
+            position: absolute;
+            inset: 5px;
+            border-radius: 8px;
+            border: 2px dashed rgba(45, 25, 10, 0.45);
+            pointer-events: none;
+        }
+        .cell.shrine-blue { background-image: linear-gradient(var(--shrine-blue), var(--shrine-blue)); }
+        .cell.shrine-red { background-image: linear-gradient(var(--shrine-red), var(--shrine-red)); }
+        .cell.selected { box-shadow: inset 0 0 0 4px var(--gold); }
+        .cell.legal::after {
+            content: "";
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(232, 184, 92, 0.85);
+            box-shadow: 0 0 10px rgba(232, 184, 92, 0.8);
+            pointer-events: none;
+        }
+        .cell.legal.has-enemy::after {
+            width: 60px;
+            height: 60px;
+            background: transparent;
+            border: 4px solid #ffdf73;
+        }
+        .cell.last-move { box-shadow: inset 0 0 0 3px rgba(255, 223, 115, 0.65); }
+        .piece {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            color: #fff;
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.42), inset 0 2px 3px rgba(255, 255, 255, 0.35);
+            transition: transform 0.12s ease;
+            z-index: 1;
+        }
+        .piece.student { width: 44px; height: 44px; font-size: 0.9rem; }
+        .piece.master { width: 58px; height: 58px; font-size: 1.25rem; border: 3px solid var(--gold); }
+        .piece.red { background: radial-gradient(circle at 32% 30%, #ef6860, var(--red) 62%, var(--red-dark)); }
+        .piece.blue { background: radial-gradient(circle at 32% 30%, #64a2f0, var(--blue) 62%, var(--blue-dark)); }
+        .side-panel {
+            background: var(--panel);
+            border: 1px solid rgba(232, 184, 92, 0.25);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+        .side-panel h3 {
+            margin: 0;
+            font-size: 0.9rem;
+            color: var(--gold);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .rules {
+            font-size: 0.82rem;
+            line-height: 1.45;
+            color: var(--muted);
+            text-align: left;
+        }
+        .rules strong { color: var(--ink); }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="../../index.html">&larr; Back to Collection</a>
+        <h1>Onitama</h1>
+        <div class="controls">
+            <select id="modeSelect">
+                <option value="ai-med">vs Sensei AI (Medium)</option>
+                <option value="ai-hard" selected>vs Grandmaster AI (Depth 5)</option>
+                <option value="pvp">2 Players (Local)</option>
+            </select>
+            <button id="undoBtn">Undo</button>
+            <button id="newGameBtn">New Match</button>
+        </div>
+    </div>
+
+    <div class="status-bar">
+        <div class="status-text" id="statusText">Red (You) to move - pick a card and a piece.</div>
+        <div id="turnMeta" style="color: var(--muted); font-size: 0.88rem;">Way of the Stone or Way of the Stream</div>
+    </div>
+
+    <div class="arena">
+        <div class="board-column">
+            <div class="hand" id="blueHand"></div>
+            <div class="board" id="board"></div>
+            <div class="hand" id="redHand"></div>
+        </div>
+        <div></div>
+        <div class="side-panel">
+            <h3>Waiting Card</h3>
+            <div id="sideCard"></div>
+            <div class="rules">
+                <strong>How to Win:</strong><br>
+                - <strong>Way of the Stone:</strong> Capture the enemy Master (crowned piece).<br>
+                - <strong>Way of the Stream:</strong> Move your Master onto the enemy's center Shrine.<br><br>
+                <strong>Card Rotation:</strong><br>
+                Every move uses one of your two martial arts cards, then swaps it with the Waiting Card - handing your move to your opponent next turn.
+            </div>
+        </div>
+    </div>
+
+    <script src="onitama.js"></script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vector Rally - Paper Racetrack</title>
+    <style>
+        :root {
+            --bg: #1c2228;
+            --paper: #f7f3e8;
+            --grid: rgba(58, 114, 168, 0.18);
+            --ink: #1b2838;
+            --player: #c8332b;
+            --ghost: #2468b2;
+            --gold: #d99b26;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--bg);
+            color: #eef1f4;
+            font-family: "Segoe UI", system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px 14px 28px;
+        }
+        .topbar {
+            width: 100%;
+            max-width: 1020px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .topbar a {
+            color: #f3c464;
+            text-decoration: none;
+            font-weight: 600;
+            padding: 6px 12px;
+            border: 1px solid rgba(243, 196, 100, 0.35);
+            border-radius: 8px;
+        }
+        .topbar h1 { margin: 0; font-size: 1.5rem; letter-spacing: 0.04em; }
+        .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+        button, select {
+            background: #27303a;
+            color: #eef1f4;
+            border: 1px solid rgba(243, 196, 100, 0.35);
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+        button:hover { border-color: #f3c464; background: #313c48; }
+        .hud {
+            width: 100%;
+            max-width: 1020px;
+            background: #252e37;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 10px 16px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            font-size: 0.92rem;
+        }
+        .canvas-wrap {
+            background: var(--paper);
+            padding: 10px;
+            border-radius: 12px;
+            box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+            max-width: 100%;
+            overflow: auto;
+        }
+        canvas {
+            display: block;
+            cursor: crosshair;
+            border-radius: 6px;
+        }
+        .legend {
+            margin-top: 12px;
+            max-width: 1020px;
+            font-size: 0.85rem;
+            color: #b7c2cc;
+            text-align: center;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="../../index.html">&larr; Back to Collection</a>
+        <h1>Vector Rally <span style="font-size:0.9rem;color:#9eb0c2;font-weight:400;">Paper Racetrack</span></h1>
+        <div class="controls">
+            <select id="trackSelect">
+                <option value="0" selected>Circuit 1: Monza Oval</option>
+                <option value="1">Circuit 2: Vienna Ring</option>
+                <option value="2">Circuit 3: Alpine Hairpins</option>
+            </select>
+            <button id="toggleGhostBtn">Ghost: ON</button>
+            <button id="undoBtn">Undo Turn</button>
+            <button id="resetBtn">Restart</button>
+        </div>
+    </div>
+
+    <div class="hud">
+        <div id="statusText" style="font-weight:600;">Click one of the 9 red ink dots (or use Numpad / Arrow keys) to accelerate.</div>
+        <div id="statsText" style="color:#f3c464;font-weight:600;">Turn: 0 | Velocity: (0, 0) | Optimal Ghost: computing...</div>
+    </div>
+
+    <div class="canvas-wrap">
+        <canvas id="trackCanvas" width="900" height="580"></canvas>
+    </div>
+
+    <div class="legend">
+        <strong>Physics:</strong> Each turn your car keeps its current velocity <code>(vx, vy)</code> and may adjust each axis by <code>-1, 0, or +1</code> (the 9 candidate dots). Brake before corners - hitting the grass resets your speed to 0 and costs a penalty turn! Beat the blue <strong>BFS Optimal Ghost</strong>.
+    </div>
+
+    <script src="vector-rally.js"></script>
+</body>
+</html>
