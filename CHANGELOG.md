@@ -9,10 +9,12 @@
   - Onitama (16 authentic cards + depth-5 alpha-beta AI), Tak (5x5 road & stack AI), Shobu (4-board Zen duel), Santorini (Greek god powers), Hive (boardless hex insect duel), Abalone (61-cell Sumito marble sumo), Vector Rally (paper racetrack vs BFS optimal ghost), Fermat's Optics (RGB cathedral laser/prism puzzles), Zellige Tile Weaver, Danube Lockmaster (Wachau twin river locks), Marble Logic Computer (mechanical binary pegboard), and Fairy-Stockfish Variants Arena.
 - **4 stop-motion Claymation games** (`games/claymation/`, powered by `fournarin/claymation@1.7.0`):
   - Clay Silhouette Match (Potter's Shadow), Clay Pictionary (60s plasticine + local Ollama vision judge), Stop-Motion Director (12fps keyframe & onion-skin studio), and Clay Sumo (wobbly 12fps physics arena).
+- **MCP launcher tools (`list_games`, `play_game`)**: Added `ai-games-collection-mcp/src/ai_games_collection_mcp/tools/launcher.py` (discovering all 167 playable HTML games, auto-starting the gateway on `10987` + required native AI engine, and opening the browser) so prompts like "lets play chess" launch directly via MCP.
 
 ### Fixed
 - **Launcher & all 8 native engines**: `start.bat` / `start.ps1` now launch all 8 native engines directly with `.venv\Scripts\python.exe`, log to `logs/engine-*.log`, and report live readiness.
 - **Stockfish, YaneuraOu, KataGo, Edax**: Aligned legacy default ports (`10001-10003` -> `11211-11213`), fixed `chess.js` movetime cap & `correctedFen`, installed YaneuraOu V9.00 NNUE + Suisho5 `nn.bin` with valid env fallback, installed KataGo `g170e-b20c256x2.bin.gz` + RTX 4090 OpenCL tuning + fixed GTP blank-line desync, and switched Edax to `-solve` mode wired into `reversi.js`.
+- **Claymation critter resolution**: Fixed `critter({ detail: 56 })` marching-cubes voxel grid resolution in `clay-director.js` and `clay-sumo.js` so full sculpted clay bodies render properly.
 - **Branch hygiene**: Merged `fix/github-intake-templates` cleanly into `master`, committed valid Jenga `cannon-es` migration + `download-engines.ps1` fix, and removed root junk and superseded `gamecraft` prototypes.
 
 ## [Unreleased] - 2026-08-05 - games sweep: OpenSpiel live, Tarock/Jenga/UNO fixed, dead code removed
