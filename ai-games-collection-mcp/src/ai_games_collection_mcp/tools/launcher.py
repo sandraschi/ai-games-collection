@@ -74,6 +74,7 @@ ENGINE_SPECS: dict[str, dict[str, Any]] = {
 SLUG_TO_ENGINE: dict[str, str] = {
     "chess": "stockfish",
     "chess-3d": "stockfish",
+    "chess-clay": "stockfish",
     "shogi": "shogi",
     "go": "go",
     "reversi": "edax",
@@ -97,6 +98,8 @@ ALIASES: dict[str, str] = {
     "antichess": "fairy-arena",
     "claymation": "clay-director",
     "clay": "clay-director",
+    "clay chess": "chess-clay",
+    "claymation chess": "chess-clay",
 }
 
 SKIP_DIRS = {"shared", "technical-tree"}

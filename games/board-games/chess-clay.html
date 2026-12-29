@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claymation Chess - Stop-Motion 3D vs Stockfish</title>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://esm.sh/three@0.170.0",
+            "claymation": "https://esm.sh/claymation@1.7.0?deps=three@0.170.0",
+            "chess.js": "https://esm.sh/chess.js@1.0.0-beta.8"
+        }
+    }
+    </script>
+    <script src="../shared/api-config.js"></script>
+    <style>
+        :root {
+            --bg: #181410;
+            --panel: #261f18;
+            --gold: #f0be59;
+            --ink: #f7efe4;
+            --muted: #b8a894;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #2e231a 0%, var(--bg) 78%);
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 12px 14px 20px;
+        }
+        .topbar {
+            width: 100%;
+            max-width: 1120px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .topbar a {
+            color: var(--gold);
+            text-decoration: none;
+            font-weight: 600;
+            padding: 6px 12px;
+            border: 1px solid rgba(240, 190, 89, 0.35);
+            border-radius: 8px;
+        }
+        .topbar h1 { margin: 0; font-size: 1.35rem; color: var(--gold); }
+        .controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        button, select {
+            background: var(--panel);
+            color: var(--ink);
+            border: 1px solid rgba(240, 190, 89, 0.35);
+            border-radius: 8px;
+            padding: 6px 11px;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+        button:hover { border-color: var(--gold); }
+        .stage-wrap {
+            position: relative;
+            width: 100%;
+            max-width: 1120px;
+            height: min(74vh, 680px);
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid rgba(240, 190, 89, 0.3);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+        }
+        canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+        .hud {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: rgba(24, 19, 14, 0.86);
+            border: 1px solid rgba(240, 190, 89, 0.35);
+            border-radius: 10px;
+            padding: 8px 12px;
+            pointer-events: none;
+            max-width: 440px;
+        }
+        .hud .status { font-size: 0.92rem; font-weight: 600; color: var(--gold); }
+        .hud .sub { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+        .badge {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: rgba(130, 200, 110, 0.2);
+            color: #9be082;
+            border: 1px solid rgba(155, 224, 130, 0.4);
+        }
+        .badge.fallback {
+            background: rgba(240, 190, 89, 0.18);
+            color: #f0be59;
+            border-color: rgba(240, 190, 89, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="../../index.html">&larr; Games</a>
+        <h1>Claymation Chess <span id="engineBadge" class="badge">Connecting Stockfish...</span></h1>
+        <div class="controls">
+            <label style="font-size:0.82rem;color:var(--muted);">
+                Skill:
+                <select id="skillSelect">
+                    <option value="2">Casual (2)</option>
+                    <option value="6" selected>Club (6)</option>
+                    <option value="12">Master (12)</option>
+                    <option value="18">Grandmaster (18)</option>
+                </select>
+            </label>
+            <button id="btnUndo">Undo</button>
+            <button id="btnFlip">Flip View</button>
+            <button id="btnSound">Sound: ON</button>
+            <button id="btnNew">New Game</button>
+        </div>
+    </div>
+    <div class="stage-wrap">
+        <canvas id="c"></canvas>
+        <div class="hud">
+            <div id="status" class="status">White to move - Click a clay piece to pick it up.</div>
+            <div id="sub" class="sub">Drag empty space to orbit camera. Captures squish pieces flat!</div>
+        </div>
+    </div>
+    <script type="module" src="chess-clay.js"></script>
+</body>
+</html>
