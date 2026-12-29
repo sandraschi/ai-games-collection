@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clay Sumo - Wobbly 12fps Plasticine Arena</title>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://esm.sh/three@0.170.0",
+            "claymation": "https://esm.sh/claymation@1.7.0?deps=three@0.170.0"
+        }
+    }
+    </script>
+    <style>
+        :root {
+            --bg: #171311;
+            --panel: #251e19;
+            --gold: #f0be59;
+            --ink: #f7f1e7;
+            --muted: #b5a695;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #31251c 0%, var(--bg) 76%);
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px 14px 28px;
+        }
+        .topbar {
+            width: 100%;
+            max-width: 980px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .topbar a {
+            color: var(--gold);
+            text-decoration: none;
+            font-weight: 600;
+            padding: 6px 12px;
+            border: 1px solid rgba(240, 190, 89, 0.35);
+            border-radius: 8px;
+        }
+        .topbar h1 { margin: 0; font-size: 1.5rem; }
+        .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+        button, select {
+            background: var(--panel);
+            color: var(--ink);
+            border: 1px solid rgba(240, 190, 89, 0.35);
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        button:hover { border-color: var(--gold); background: #362c24; }
+        .hud {
+            width: 100%;
+            max-width: 980px;
+            background: var(--panel);
+            border: 1px solid rgba(240, 190, 89, 0.25);
+            border-radius: 10px;
+            padding: 10px 16px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .arena-wrap {
+            width: 100%;
+            max-width: 980px;
+            height: 540px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 4px solid #523e2c;
+            box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+        }
+        #sumoCanvas { width: 100%; height: 100%; display: block; }
+        .legend {
+            margin-top: 12px;
+            max-width: 980px;
+            color: var(--muted);
+            font-size: 0.86rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="../../index.html">&larr; Back to Collection</a>
+        <h1>Clay Sumo <span style="font-size:0.86rem;color:var(--muted);font-weight:400;">Wobbly 12fps Plasticine Arena</span></h1>
+        <div class="controls">
+            <select id="fighterSelect">
+                <option value="heavy">Heavy Clay Bear (High Mass)</option>
+                <option value="balanced" selected>Balanced Clay Cat</option>
+                <option value="nimble">Nimble Clay Fox (Fast Dash)</option>
+            </select>
+            <button id="restartBtn">New Match (Best of 3)</button>
+        </div>
+    </div>
+
+    <div class="hud">
+        <div id="statusText" style="font-weight:600;">Move with WASD or Arrow Keys, press SPACE for a Squash-Dash! Shove the rival off the clay ring!</div>
+        <div id="scoreText" style="color:var(--gold);font-weight:800;">You 0 - 0 Clay Rival | Dash: READY</div>
+    </div>
+
+    <div class="arena-wrap">
+        <canvas id="sumoCanvas"></canvas>
+    </div>
+
+    <div class="legend">
+        Rendered in stepped <strong>12fps claymation</strong> with live fingerprint surface boil and elastic squash-on-impact physics.
+    </div>
+
+    <script type="module" src="clay-sumo.js"></script>
+</body>
+</html>

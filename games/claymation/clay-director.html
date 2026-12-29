@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stop-Motion Director - 12fps Keyframe Studio</title>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://esm.sh/three@0.170.0",
+            "claymation": "https://esm.sh/claymation@1.7.0?deps=three@0.170.0"
+        }
+    }
+    </script>
+    <style>
+        :root {
+            --bg: #161412;
+            --panel: #241f1a;
+            --gold: #f0be59;
+            --ink: #f7f1e7;
+            --muted: #b5a695;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #2d231b 0%, var(--bg) 76%);
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px 14px 28px;
+        }
+        .topbar {
+            width: 100%;
+            max-width: 1060px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .topbar a {
+            color: var(--gold);
+            text-decoration: none;
+            font-weight: 600;
+            padding: 6px 12px;
+            border: 1px solid rgba(240, 190, 89, 0.35);
+            border-radius: 8px;
+        }
+        .topbar h1 { margin: 0; font-size: 1.5rem; }
+        .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+        button, select {
+            background: var(--panel);
+            color: var(--ink);
+            border: 1px solid rgba(240, 190, 89, 0.35);
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        button:hover { border-color: var(--gold); background: #342c24; }
+        button.active { background: #46351c; border-color: var(--gold); color: var(--gold); font-weight: 700; }
+        .hud {
+            width: 100%;
+            max-width: 1060px;
+            background: var(--panel);
+            border: 1px solid rgba(240, 190, 89, 0.25);
+            border-radius: 10px;
+            padding: 10px 16px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .layout {
+            width: 100%;
+            max-width: 1060px;
+            display: grid;
+            grid-template-columns: 1fr 290px;
+            gap: 18px;
+            align-items: start;
+        }
+        @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+        .stage-wrap {
+            border-radius: 12px;
+            overflow: hidden;
+            border: 3px solid #4d3b2c;
+            box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55);
+            height: 460px;
+        }
+        #stageCanvas { width: 100%; height: 100%; display: block; }
+        .timeline {
+            margin-top: 10px;
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 6px;
+        }
+        .frame-btn {
+            padding: 10px 6px;
+            font-size: 0.82rem;
+            text-align: center;
+        }
+        .panel {
+            background: var(--panel);
+            border: 1px solid rgba(240, 190, 89, 0.25);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .panel h3 {
+            margin: 0;
+            font-size: 0.85rem;
+            color: var(--gold);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        label { font-size: 0.82rem; color: var(--muted); display: block; }
+        input[type="range"] { width: 100%; }
+        .score-box {
+            background: #171310;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 0.83rem;
+            line-height: 1.45;
+            color: #f0e5d5;
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="../../index.html">&larr; Back to Collection</a>
+        <h1>Stop-Motion Director <span style="font-size:0.86rem;color:var(--muted);font-weight:400;">12fps Keyframe Studio</span></h1>
+        <div class="controls">
+            <select id="briefSelect"></select>
+            <button id="playBtn" style="background:#26543a;border-color:#4fd88a;">Play 12fps Film</button>
+            <button id="scoreBtn" style="background:#46341a;border-color:var(--gold);">Screen &amp; Score</button>
+            <button id="resetBtn">Reset Reel</button>
+        </div>
+    </div>
+
+    <div class="hud">
+        <div id="briefText" style="font-weight:600;">Brief: Leap over the clay log with a high arc and a squishy landing!</div>
+        <div id="frameBadge" style="color:var(--gold);font-weight:700;">Keyframe 1 / 6 (Onion Skin ON)</div>
+    </div>
+
+    <div class="layout">
+        <div>
+            <div class="stage-wrap">
+                <canvas id="stageCanvas"></canvas>
+            </div>
+            <div class="timeline" id="timeline"></div>
+        </div>
+        <div class="panel">
+            <h3>Pose Keyframe</h3>
+            <label>Position X: <span id="xVal">0.0</span>
+                <input id="xSlider" type="range" min="-2.6" max="2.6" step="0.1" value="-2.0">
+            </label>
+            <label>Height Y (Jump): <span id="yVal">0.0</span>
+                <input id="ySlider" type="range" min="0" max="2.2" step="0.1" value="0.0">
+            </label>
+            <label>Turn Yaw: <span id="rotVal">0</span> deg
+                <input id="rotSlider" type="range" min="-180" max="180" step="10" value="0">
+            </label>
+            <label>Squash &amp; Stretch: <span id="sqVal">1.00</span>
+                <input id="sqSlider" type="range" min="0.6" max="1.45" step="0.05" value="1.0">
+            </label>
+            <label>Head Tilt: <span id="headVal">0</span> deg
+                <input id="headSlider" type="range" min="-45" max="45" step="5" value="0">
+            </label>
+            <h3>Director's Review</h3>
+            <div class="score-box" id="scoreBox">
+                Pose your clay fox across all 6 keyframes (faint ghost shows the previous frame). Hit <strong>Play 12fps Film</strong> to watch it in stepped stop-motion, then click <strong>Screen &amp; Score</strong>!
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="clay-director.js"></script>
+</body>
+</html>
