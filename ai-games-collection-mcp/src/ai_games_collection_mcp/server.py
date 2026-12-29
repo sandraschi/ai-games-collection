@@ -9,6 +9,7 @@ from .services.engine_service import engine_service
 from .services.sync_service import sync_manager
 from .tools.analysis import register_analysis_tools
 from .tools.gameplay import register_gameplay_tools
+from .tools.launcher import register_launcher_tools
 from .tools.management import register_management_tools
 from .tools.orchestration import register_orchestration_tools
 
@@ -36,6 +37,7 @@ mcp = FastMCP(
 )
 
 register_gameplay_tools(mcp)
+register_launcher_tools(mcp)
 register_analysis_tools(mcp)
 register_management_tools(mcp)
 register_orchestration_tools(mcp)
