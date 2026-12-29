@@ -105,7 +105,10 @@ class EdaxEngine:
     def _parse_best_move(self, output):
         """Parse first move of principal variation from Edax -solve table."""
         for line in output.splitlines():
-            m = re.match(r"^\s*\d+\|\s*\d+\s+[+-]?\d+\s+[\d:.]+\s+\d+\s+([A-Ha-h][1-8]|ps|PS)", line)
+            m = re.match(
+                r"^\s*\d+\|\s*\d+\s+[+-]?\d+\s+[\d:.]+\s+\d+\s+(?:\d+\s+)?([A-Ha-h][1-8]|ps|PS)",
+                line,
+            )
             if m:
                 return m.group(1).lower()
             line_s = line.strip()
