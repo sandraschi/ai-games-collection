@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hive - Boardless Hex Insect Strategy</title>
+    <style>
+        :root {
+            --bg: #171512;
+            --panel: #23201b;
+            --gold: #efb94b;
+            --ink: #f6f1e7;
+            --muted: #b4a999;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, #2c261d 0%, var(--bg) 76%);
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px 14px 28px;
+        }
+        .topbar {
+            width: 100%;
+            max-width: 1060px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .topbar a {
+            color: var(--gold);
+            text-decoration: none;
+            font-weight: 600;
+            padding: 6px 12px;
+            border: 1px solid rgba(239, 185, 75, 0.35);
+            border-radius: 8px;
+        }
+        .topbar h1 { margin: 0; font-size: 1.55rem; letter-spacing: 0.06em; }
+        .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+        button, select {
+            background: var(--panel);
+            color: var(--ink);
+            border: 1px solid rgba(239, 185, 75, 0.35);
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        button:hover { border-color: var(--gold); background: #2f2a22; }
+        .status-bar {
+            width: 100%;
+            max-width: 1060px;
+            background: var(--panel);
+            border: 1px solid rgba(239, 185, 75, 0.25);
+            border-radius: 10px;
+            padding: 10px 16px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .layout {
+            width: 100%;
+            max-width: 1060px;
+            display: grid;
+            grid-template-columns: 1fr 270px;
+            gap: 18px;
+            align-items: start;
+        }
+        @media (max-width: 880px) {
+            .layout { grid-template-columns: 1fr; }
+        }
+        .canvas-box {
+            background: #1d1a16;
+            border: 2px solid rgba(239, 185, 75, 0.25);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
+        }
+        canvas { display: block; width: 100%; height: 560px; cursor: pointer; }
+        .panel {
+            background: var(--panel);
+            border: 1px solid rgba(239, 185, 75, 0.25);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .panel h3 {
+            margin: 0;
+            font-size: 0.86rem;
+            color: var(--gold);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .rack { display: flex; flex-direction: column; gap: 6px; }
+        .rack-btn {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: #181511;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--ink);
+            cursor: pointer;
+            font-size: 0.86rem;
+        }
+        .rack-btn.active { border-color: var(--gold); background: #332917; color: var(--gold); font-weight: 700; }
+        .rack-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .rules { font-size: 0.8rem; line-height: 1.48; color: var(--muted); }
+        .rules strong { color: var(--ink); }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="../../index.html">&larr; Back to Collection</a>
+        <h1>Hive</h1>
+        <div class="controls">
+            <select id="modeSelect">
+                <option value="ai" selected>vs Hive AI</option>
+                <option value="pvp">2 Players (Local)</option>
+            </select>
+            <button id="centerBtn">Center View</button>
+            <button id="newGameBtn">New Match</button>
+        </div>
+    </div>
+
+    <div class="status-bar">
+        <div id="statusText" style="font-weight:600;">White to move: pick a bug from your reserve to place the first tile.</div>
+        <div id="turnBadge" style="color:var(--gold);font-weight:700;font-size:0.88rem;">Turn 1</div>
+    </div>
+
+    <div class="layout">
+        <div class="canvas-box">
+            <canvas id="hiveCanvas" width="760" height="560"></canvas>
+        </div>
+        <div class="panel">
+            <h3 id="rackTitle">White Reserve</h3>
+            <div class="rack" id="rack"></div>
+            <h3>Insects & Rules</h3>
+            <div class="rules">
+                - <strong>Q (Queen Bee):</strong> 1 step. Must be placed by your 4th turn. Surround enemy Queen on all 6 sides to win!<br>
+                - <strong>A (Soldier Ant):</strong> Slides anywhere around the hive perimeter.<br>
+                - <strong>G (Grasshopper):</strong> Jumps in a straight line over 1+ occupied tiles.<br>
+                - <strong>B (Beetle):</strong> 1 step, and can climb <em>on top</em> of other tiles!<br>
+                - <strong>S (Spider):</strong> Crawls exactly 3 steps around the hive.<br>
+                - <strong>One-Hive Rule:</strong> You may never split the hive into two disconnected islands.
+            </div>
+        </div>
+    </div>
+
+    <script src="hive.js"></script>
+</body>
+</html>

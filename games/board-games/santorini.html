@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Santorini - Aegean Tower Strategy</title>
+    <style>
+        :root {
+            --sea: #0f3b68;
+            --sea-deep: #0a2240;
+            --panel: #132c4a;
+            --cliff-a: #e8eef4;
+            --cliff-b: #d6e2ec;
+            --dome: #1c6bd6;
+            --gold: #f0c45d;
+            --ink: #f4f7fb;
+            --muted: #a6bdd6;
+            --p1: #d94b43;
+            --p2: #229668;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top, var(--sea) 0%, var(--sea-deep) 78%);
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 18px 14px 32px;
+        }
+        .topbar {
+            width: 100%;
+            max-width: 980px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .topbar a {
+            color: var(--gold);
+            text-decoration: none;
+            font-weight: 600;
+            padding: 6px 12px;
+            border: 1px solid rgba(240, 196, 93, 0.4);
+            border-radius: 8px;
+        }
+        .topbar h1 { margin: 0; font-size: 1.55rem; letter-spacing: 0.05em; }
+        .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+        button, select {
+            background: var(--panel);
+            color: var(--ink);
+            border: 1px solid rgba(240, 196, 93, 0.35);
+            border-radius: 8px;
+            padding: 7px 11px;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        button:hover { border-color: var(--gold); background: #1c3d63; }
+        .status-bar {
+            width: 100%;
+            max-width: 980px;
+            background: var(--panel);
+            border: 1px solid rgba(240, 196, 93, 0.25);
+            border-radius: 10px;
+            padding: 10px 16px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .layout {
+            width: 100%;
+            max-width: 980px;
+            display: grid;
+            grid-template-columns: auto 270px;
+            gap: 24px;
+            align-items: start;
+        }
+        @media (max-width: 820px) {
+            .layout { grid-template-columns: 1fr; justify-items: center; }
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(5, 86px);
+            grid-template-rows: repeat(5, 86px);
+            border: 8px solid #eef4fa;
+            border-radius: 12px;
+            box-shadow: 0 22px 48px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+        @media (max-width: 520px) {
+            .board { grid-template-columns: repeat(5, 62px); grid-template-rows: repeat(5, 62px); }
+        }
+        .cell {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+        }
+        .cell.a { background: var(--cliff-a); }
+        .cell.b { background: var(--cliff-b); }
+        .cell.selected { box-shadow: inset 0 0 0 4px var(--gold); }
+        .cell.legal-move { box-shadow: inset 0 0 0 4px #2cc97e; }
+        .cell.legal-build { box-shadow: inset 0 0 0 4px #3c9df5; }
+        .tower-l1 {
+            position: absolute;
+            inset: 7px;
+            background: #ffffff;
+            border: 2px solid #c3d2e0;
+            border-radius: 7px;
+            box-shadow: 0 4px 8px rgba(15, 40, 70, 0.18);
+        }
+        .tower-l2 {
+            position: absolute;
+            inset: 14px;
+            background: #f9fcff;
+            border: 2px solid #aebfd2;
+            border-radius: 6px;
+            box-shadow: 0 4px 8px rgba(15, 40, 70, 0.22);
+        }
+        .tower-l3 {
+            position: absolute;
+            inset: 21px;
+            background: #ffffff;
+            border: 2px solid #8fa8c4;
+            border-radius: 5px;
+            box-shadow: 0 4px 10px rgba(15, 40, 70, 0.28);
+        }
+        .dome {
+            position: absolute;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 32% 28%, #6cb2ff, var(--dome) 64%, #0f3f8a);
+            box-shadow: 0 4px 10px rgba(10, 30, 70, 0.45);
+            z-index: 4;
+        }
+        .lvl-badge {
+            position: absolute;
+            top: 3px;
+            left: 5px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: #365270;
+            z-index: 5;
+        }
+        .worker {
+            position: relative;
+            z-index: 6;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-weight: 800;
+            font-size: 0.85rem;
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.4);
+        }
+        .worker.p1 { background: radial-gradient(circle at 30% 28%, #f67e77, var(--p1) 66%, #8e241f); }
+        .worker.p2 { background: radial-gradient(circle at 30% 28%, #52d19e, var(--p2) 66%, #145e40); }
+        .panel {
+            background: var(--panel);
+            border: 1px solid rgba(240, 196, 93, 0.25);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .panel h3 {
+            margin: 0;
+            font-size: 0.86rem;
+            color: var(--gold);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .rules { font-size: 0.82rem; line-height: 1.48; color: var(--muted); }
+        .rules strong { color: var(--ink); }
+        .god-row { display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a href="../../index.html">&larr; Back to Collection</a>
+        <h1>Santorini</h1>
+        <div class="controls">
+            <select id="modeSelect">
+                <option value="ai" selected>vs Aegean AI</option>
+                <option value="pvp">2 Players (Local)</option>
+            </select>
+            <button id="atlasDomeBtn" style="display:none;">Build: Normal</button>
+            <button id="newGameBtn">New Match</button>
+        </div>
+    </div>
+
+    <div class="status-bar">
+        <div id="statusText" style="font-weight:600;">Setup: Red places Worker 1 on any square.</div>
+        <div id="phaseBadge" style="color:var(--gold);font-weight:700;font-size:0.88rem;">Phase: Setup</div>
+    </div>
+
+    <div class="layout">
+        <div class="board" id="board"></div>
+        <div class="panel">
+            <h3>God Powers</h3>
+            <div class="god-row">
+                <label>Red (You):
+                    <select id="p1God" style="width:100%;margin-top:3px;">
+                        <option value="mortal">Mortal (Classic)</option>
+                        <option value="apollo">Apollo (Swap with enemy)</option>
+                        <option value="artemis">Artemis (Move up to 2x)</option>
+                        <option value="atlas">Atlas (Build dome anywhere)</option>
+                        <option value="demeter">Demeter (Build 2nd block)</option>
+                    </select>
+                </label>
+                <label>Emerald (AI / P2):
+                    <select id="p2God" style="width:100%;margin-top:3px;">
+                        <option value="mortal">Mortal (Classic)</option>
+                        <option value="apollo">Apollo (Swap with enemy)</option>
+                        <option value="atlas">Atlas (Build dome anywhere)</option>
+                    </select>
+                </label>
+            </div>
+            <h3>How to Play</h3>
+            <div class="rules">
+                - <strong>Setup:</strong> Each player places 2 workers on the 5x5 island.<br>
+                - <strong>Turn:</strong> Select a worker, <strong>move</strong> 1 step (up at most 1 level, down any distance), then <strong>build</strong> 1 block adjacent to your new square.<br>
+                - <strong>Win:</strong> Move one of your workers onto a <strong>Level 3</strong> tower (or trap your opponent with no legal move). Level 4 is a blue Dome (impassable).
+            </div>
+        </div>
+    </div>
+
+    <script src="santorini.js"></script>
+</body>
+</html>
