@@ -57,7 +57,7 @@ async def llm_providers():
 @app.post("/api/llm/chat")
 async def llm_chat(body: dict):
     provider = body.get("provider", "ollama")
-    model = body.get("model", "llama3.2:3b")
+    model = body.get("model", "gemma4:12b")
     prompt = body.get("prompt") or body.get("message", "")
     base = "http://127.0.0.1:1234/v1" if provider == "lmstudio" else "http://127.0.0.1:11434/v1"
     try:
